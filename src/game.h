@@ -149,6 +149,7 @@ Result update(float dt, int clicks) {
 
 // ---------- drawing --------------------------------------------------------
 const uint16_t RED = C(0xff2a40), BLUE = C(0x2a7aff);
+const uint16_t STAR_OFF = C(0x7d5fa0);   // empty wanted star
 
 void lights(int x, int y, int h) {
   gfx->fillRect(x - 8, y - h, 4, 2, C(0xfff6b0));
@@ -251,7 +252,7 @@ void render(uint32_t ms) {
   if (warn >= 0 || (p && p->y > PLAYER_Y)) sirenEdge(ms);
 
   for (int i = 0; i < MAX_STARS; i++)
-    outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : C(0x3a1a55), C(0x0a0014));
+    outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   if (flash > 0)
     for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, RED);
 }
@@ -291,7 +292,7 @@ void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   drawSprite(title, 74);
   for (int i = 0; i < MAX_STARS; i++) {
     bool on = i < stars && tm > i * 0.12f;
-    outlinedStar(48 + i * 36, 118, 15, on ? C(0xffe066) : C(0x3a1a55), C(0x0a0014));
+    outlinedStar(48 + i * 36, 118, 15, on ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   }
   drawSprite(reason, 152);
   char buf[16];
