@@ -3,10 +3,10 @@
 A tiny top-down driving game for a round 240×240 display, played with one rotary encoder.
 
 - **Intro:** sunset, a moving grid and palm trees, then *press to start*.
-- **Game:** turn the knob to steer. Hitting a car gives you a wanted star. Police cars come from behind and follow your lane. If one hits you, you're caught.
-- **Caught:** shows your stars and how long you lasted. Press to retry.
+- **Game:** turn the knob to change lanes. Hitting a car gives you a wanted star. Police cars flash their lights, come from behind and follow your lane, and traffic moves out of their way. If one hits you, you're caught.
+- **End:** caught by the police, or *most wanted* after 5 stars. The screen shows your stars and how long you lasted. Press to retry.
 
-Traffic gets denser and faster over time, and the more stars you have, the more often police show up. A small counter at the bottom shows the frame rate.
+Traffic and police get faster over time, and the more stars you have, the more often police show up. Set `SHOW_FPS` to `1` for a frame counter.
 
 ## Hardware
 

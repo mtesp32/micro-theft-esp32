@@ -3,9 +3,10 @@
    ESP32-C3 + GC9A01 (240x240 round display) + KY-040 rotary encoder.
 
      intro  -> press to start
-     game   -> turn to steer. Hitting a car = +1 wanted star,
+     game   -> turn to change lanes. Hitting a car = +1 wanted star,
                hitting the police = caught. Police come from behind.
-     caught -> press to retry
+     end    -> caught by police, or most wanted after 5 stars.
+               Press to retry.
 
    Library: "GFX Library for Arduino" (Arduino_GFX) by moononournation.
    Pins and tuning: src/config.h. Logo and text images: src/sprites.h
@@ -128,11 +129,23 @@ void loop() {
       if (modeT > LOADING_SECONDS) setMode(Mode::Play);
       break;
     case Mode::Play:
-      if (game::update(dt, clicks)) setMode(Mode::Over);
-      else game::render(ms);
+      switch (game::update(dt, clicks)) {
+        case game::CAUGHT: setMode(Mode::Caught); break;
+        case game::MOST_WANTED: setMode(Mode::Siren); break;
+        default: break;
+      }
+      game::render(ms);
       break;
-    case Mode::Over:
-      game::renderOver(modeT);
+    case Mode::Siren:
+      game::renderSiren(ms);
+      if (modeT > SIREN_SECONDS) setMode(Mode::MostWanted);
+      break;
+    case Mode::Caught:
+      game::renderCaught(modeT);
+      if (press && modeT > 0.6f) setMode(Mode::Play);
+      break;
+    case Mode::MostWanted:
+      game::renderMostWanted(modeT);
       if (press && modeT > 0.6f) setMode(Mode::Play);
       break;
   }

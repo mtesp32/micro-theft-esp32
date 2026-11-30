@@ -1,5 +1,5 @@
 #pragma once
-// The driving game, the loading screen and the wanted screen.
+// The driving game, the loading screen and the two end screens.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
@@ -7,7 +7,8 @@
 namespace game {
 
 enum Type : uint8_t { CIV, TAXI, POLICE };
-struct Car { float x, y, v; uint8_t type, col; bool alive; };
+enum Result { RUNNING, CAUGHT, MOST_WANTED };
+struct Car { float x, y, v, tx; uint8_t type, col; bool alive; };
 
 const int MAX_CARS = 12;
 const int PLAYER_Y = 170;
@@ -15,12 +16,13 @@ const int ROAD_L = 66, ROAD_W = 108;
 const float LANES[3] = {86, 120, 154};
 
 Car cars[MAX_CARS];
-float px, targetX, scroll, t, spawnIn, flash, invuln, warn;
-int stars;
+float px, scroll, t, spawnIn, flash, invuln, warn;
+int lane, stars;
 
 void reset() {
   for (auto &c : cars) c.alive = false;
-  px = targetX = 120;
+  lane = 1;
+  px = LANES[lane];
   scroll = t = 0;
   spawnIn = 1.0f;
   flash = invuln = 0;
@@ -29,27 +31,32 @@ void reset() {
 }
 
 float roadSpeed() { return min(ROAD_SPEED_MAX, ROAD_SPEED_START + ROAD_SPEED_RAMP * t); }
+float policeSpeed() { return min(POLICE_SPEED_MAX, POLICE_SPEED_START + POLICE_SPEED_RAMP * t); }
 float frand(float a, float b) { return a + (b - a) * (esp_random() % 10000) / 10000.0f; }
+int laneOf(float x) { return constrain((int)lroundf((x - LANES[0]) / (LANES[1] - LANES[0])), 0, 2); }
 
 Car *freeSlot() {
   for (auto &c : cars) if (!c.alive) return &c;
   return nullptr;
 }
-bool policeActive() {
-  for (auto &c : cars) if (c.alive && c.type == POLICE) return true;
-  return warn >= 0;
+Car *police() {
+  for (auto &c : cars) if (c.alive && c.type == POLICE) return &c;
+  return nullptr;
+}
+// No traffic within `gap` px of y in lane l (ignores `self`).
+bool laneClear(int l, float y, float gap, const Car *self) {
+  for (auto &o : cars)
+    if (&o != self && o.alive && o.type != POLICE && laneOf(o.tx) == l && fabsf(o.y - y) < gap) return false;
+  return true;
 }
 
 void spawnTraffic() {
   Car *c = freeSlot();
   if (!c) return;
   for (int tries = 0; tries < 3; tries++) {
-    int lane = esp_random() % 3;
-    bool free = true;
-    for (auto &o : cars)
-      if (o.alive && o.type != POLICE && fabsf(o.x - LANES[lane]) < 4 && o.y < 50) free = false;
-    if (!free) continue;
-    *c = {LANES[lane], -30, frand(55, 95),
+    int l = esp_random() % 3;
+    if (!laneClear(l, -30, 70, nullptr)) continue;
+    *c = {LANES[l], -30, frand(55, 95), LANES[l],
           (uint8_t)((int)(esp_random() % 100) < TAXI_PERCENT ? TAXI : CIV),
           (uint8_t)(esp_random() % 3), true};
     return;
@@ -58,23 +65,42 @@ void spawnTraffic() {
 
 void spawnPolice() {
   Car *c = freeSlot();
-  if (c) *c = {constrain(px, 74.0f, 166.0f), 275, 0, POLICE, 0, true};
+  if (c) *c = {px, 275, 0, px, POLICE, 0, true};
 }
 
-// Returns true when the police caught the player.
-bool update(float dt, int clicks) {
+// Traffic in the police lane moves over to make room.
+void giveWay() {
+  Car *p = police();
+  if (!p || p->y > 250) return;
+  int pl = laneOf(p->x);
+  for (auto &c : cars) {
+    if (!c.alive || c.type == POLICE || laneOf(c.tx) != pl) continue;
+    int opts[2], n = 0;
+    if (pl == 1) {
+      int first = esp_random() % 2 ? 0 : 2;
+      opts[n++] = first;
+      opts[n++] = 2 - first;
+    } else {
+      opts[n++] = 1;
+    }
+    for (int i = 0; i < n; i++)
+      if (laneClear(opts[i], c.y, 40, &c)) { c.tx = LANES[opts[i]]; break; }
+  }
+}
+
+Result update(float dt, int clicks) {
   t += dt;
   float speed = roadSpeed();
   scroll += speed * dt;
 
-  targetX = constrain(targetX + clicks * STEER_STEP, 74.0f, 166.0f);
-  px += (targetX - px) * min(1.0f, dt * 14);
+  lane = constrain(lane + clicks, 0, 2);
+  px += (LANES[lane] - px) * min(1.0f, dt * LANE_SLIDE);
 
   spawnIn -= dt;
   if (spawnIn <= 0) {
     spawnIn = max(SPAWN_MIN, SPAWN_START - SPAWN_RAMP * t) * frand(0.8f, 1.2f);
     float chance = POLICE_CHANCE + stars * POLICE_PER_STAR;
-    if (t > POLICE_AFTER && !policeActive() && frand(0, 1) < chance) warn = POLICE_WARNING;
+    if (t > POLICE_AFTER && !police() && warn < 0 && frand(0, 1) < chance) warn = POLICE_WARNING;
     else spawnTraffic();
   }
   if (warn >= 0) {
@@ -82,15 +108,18 @@ bool update(float dt, int clicks) {
     if (warn < 0) spawnPolice();
   }
 
+  giveWay();
   for (auto &c : cars) {
     if (!c.alive) continue;
     if (c.type == POLICE) {
-      c.y -= (POLICE_SPEED + t * 0.5f) * dt;
-      float dx = px - c.x, step = (POLICE_STEER + t * 0.3f) * dt;
-      c.x += constrain(dx, -step, step);
+      c.y -= policeSpeed() * dt;
+      float step = POLICE_STEER * dt;
+      c.x += constrain(px - c.x, -step, step);
       if (c.y < -50) c.alive = false;
     } else {
       c.y += (speed - c.v) * dt;
+      float step = YIELD_SPEED * dt;
+      c.x += constrain(c.tx - c.x, -step, step);
       if (c.y > 280) c.alive = false;
     }
   }
@@ -98,24 +127,27 @@ bool update(float dt, int clicks) {
   for (auto &a : cars)
     for (auto &b : cars)
       if (&a != &b && a.alive && b.alive && a.type != POLICE && b.type != POLICE &&
-          fabsf(a.x - b.x) < 4 && a.y < b.y && b.y - a.y < 40)
+          laneOf(a.tx) == laneOf(b.tx) && a.y < b.y && b.y - a.y < 40)
         a.v = b.v;
 
+  // Collisions: car bodies are 20 x 34 px; lanes are 34 px apart, so only real overlaps count.
   flash -= dt;
   invuln -= dt;
   for (auto &c : cars) {
     if (!c.alive || fabsf(c.x - px) >= 18 || fabsf(c.y - PLAYER_Y) >= 30) continue;
-    if (c.type == POLICE) return true;
+    if (c.type == POLICE) return CAUGHT;
     if (invuln > 0) continue;
-    stars = min(MAX_STARS, stars + 1);
     c.alive = false;
     flash = 0.25f;
     invuln = 0.6f;
+    if (++stars >= MAX_STARS) return MOST_WANTED;
   }
-  return false;
+  return RUNNING;
 }
 
 // ---------- drawing --------------------------------------------------------
+const uint16_t RED = C(0xff2a40), BLUE = C(0x2a7aff);
+
 void lights(int x, int y, int h) {
   gfx->fillRect(x - 8, y - h, 4, 2, C(0xfff6b0));
   gfx->fillRect(x + 4, y - h, 4, 2, C(0xfff6b0));
@@ -126,6 +158,20 @@ void glass(int x, int y, uint16_t g) {
   gfx->fillRoundRect(x - 7, y - 9, 14, 7, 2, g);
   gfx->fillRect(x - 7, y + 7, 14, 4, g);
 }
+bool sirenPhase(uint32_t ms) { return (ms / 150) % 2; }
+
+// Red/blue glow around a police car, drawn under all cars.
+void policeGlow(const Car &c, uint32_t ms) {
+  int x = (int)c.x, y = (int)c.y;
+  if (sirenPhase(ms)) {
+    gfx->fillCircle(x - 7, y, 20, C(0x3a0618));
+    gfx->fillCircle(x - 7, y, 12, C(0x8a1030));
+  } else {
+    gfx->fillCircle(x + 7, y, 20, C(0x06103a));
+    gfx->fillCircle(x + 7, y, 12, C(0x1a3aa0));
+  }
+}
+
 void drawCar(const Car &c, uint32_t ms) {
   int x = (int)c.x, y = (int)c.y;
   switch (c.type) {
@@ -149,15 +195,15 @@ void drawCar(const Car &c, uint32_t ms) {
       break;
     }
     case POLICE: {
-      uint16_t white = C(0xf4f4f4), dark = C(0x2a2a33);
-      gfx->fillRoundRect(x - 10, y - 17, 20, 34, 5, white);
+      uint16_t dark = C(0x2a2a33);
+      gfx->fillRoundRect(x - 10, y - 17, 20, 34, 5, C(0xf4f4f4));
       gfx->fillRoundRect(x - 10, y - 17, 20, 8, 5, dark);
       gfx->fillRoundRect(x - 10, y + 10, 20, 7, 4, dark);
       gfx->drawRoundRect(x - 10, y - 17, 20, 34, 5, C(0xffffff));
       glass(x, y, C(0x1a2a3a));
-      bool a = (ms / 150) % 2;
-      gfx->fillRect(x - 7, y - 1, 7, 3, a ? C(0xff2a40) : C(0x7a1020));
-      gfx->fillRect(x, y - 1, 7, 3, a ? C(0x1a3a80) : C(0x2a7aff));
+      bool a = sirenPhase(ms);
+      gfx->fillRect(x - 7, y - 1, 7, 3, a ? RED : C(0x5a1020));
+      gfx->fillRect(x, y - 1, 7, 3, a ? C(0x1a3070) : BLUE);
       break;
     }
   }
@@ -167,6 +213,12 @@ void drawPlayer(int x, int y) {
   glass(x, y, C(0x2b0035));
   gfx->fillRect(x - 7, y - 2, 14, 8, C(0xe0308f));
   lights(x, y, 17);
+}
+
+// Flashing red/blue at the bottom edge of the screen: police behind you.
+void sirenEdge(uint32_t ms) {
+  if (sirenPhase(ms)) gfx->fillArc(120, 120, 119, 111, 95, 150, RED);
+  else gfx->fillArc(120, 120, 119, 111, 30, 85, BLUE);
 }
 
 void render(uint32_t ms) {
@@ -190,18 +242,25 @@ void render(uint32_t ms) {
     gfx->fillRect(136, y, 2, 20, C(0x3ef0ff));
   }
 
+  Car *p = police();
+  if (p) policeGlow(*p, ms);
   for (auto &c : cars) if (c.alive) drawCar(c, ms);
   if (invuln <= 0 || (ms / 80) % 2) drawPlayer((int)px, PLAYER_Y);
+  if (warn >= 0 || (p && p->y > PLAYER_Y)) sirenEdge(ms);
 
-  if (warn >= 0 && (ms / 150) % 2) {               // sirens coming from behind
-    int x = (int)constrain(px, 74.0f, 166.0f);
-    gfx->fillRoundRect(x - 12, 224, 10, 5, 2, C(0xff2a40));
-    gfx->fillRoundRect(x + 2, 224, 10, 5, 2, C(0x2a7aff));
-  }
   for (int i = 0; i < MAX_STARS; i++)
     outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : C(0x3a1a55), C(0x0a0014));
   if (flash > 0)
-    for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, C(0xff2a40));
+    for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, RED);
+}
+
+// Game frozen, whole screen edge flashing red/blue.
+void renderSiren(uint32_t ms) {
+  render(ms);
+  bool a = sirenPhase(ms);
+  gfx->fillArc(120, 120, 119, 104, 90, 270, a ? RED : BLUE);
+  gfx->fillArc(120, 120, 119, 104, 270, 360, a ? BLUE : RED);
+  gfx->fillArc(120, 120, 119, 104, 0, 90, a ? BLUE : RED);
 }
 
 void renderLoading(float tm) {
@@ -214,14 +273,15 @@ void renderLoading(float tm) {
   drawSprite(*jokes[(int)(tm / 0.75f) % 3], 156);
 }
 
-void renderOver(float tm) {
+// Shared end screen: title, stars, reason, seconds survived, retry.
+void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   gfx->fillScreen(C(0x14002e));
-  drawSprite(SPR_WANTED, 74);
+  drawSprite(title, 74);
   for (int i = 0; i < MAX_STARS; i++) {
     bool on = i < stars && tm > i * 0.12f;
     outlinedStar(48 + i * 36, 118, 15, on ? C(0xffe066) : C(0x3a1a55), C(0x0a0014));
   }
-  drawSprite(SPR_CAUGHT, 152);
+  drawSprite(reason, 152);
   char buf[16];
   snprintf(buf, sizeof buf, "%d s", (int)t);
   gfx->setTextSize(2);
@@ -232,5 +292,7 @@ void renderOver(float tm) {
   gfx->print(buf);
   if (tm > 0.6f) drawSprite(SPR_RETRY, 198);
 }
+void renderCaught(float tm) { renderEnd(tm, SPR_WANTED, SPR_CAUGHT); }
+void renderMostWanted(float tm) { renderEnd(tm, SPR_MOST_WANTED, SPR_FIVE); }
 
 }  // namespace game

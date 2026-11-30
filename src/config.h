@@ -16,7 +16,7 @@
 #define ENC_REVERSE 0          // 1 = swap left/right
 
 // ---------- Display extras --------------------------------------------------
-#define SHOW_FPS  1            // frame counter at the bottom of the screen
+#define SHOW_FPS  0            // 1 = frame counter at the bottom of the screen
 
 // ---------- Intro -----------------------------------------------------------
 #define INTRO_SPEED      1.3f  // grid and palm speed
@@ -34,7 +34,11 @@
 #define POLICE_CHANCE    0.12f    // chance per spawn
 #define POLICE_PER_STAR  0.06f    // extra chance per wanted star
 #define POLICE_WARNING   1.0f     // siren lights shown before police arrive
-#define POLICE_SPEED     75.0f    // how fast police catch up (px per second)
-#define POLICE_STEER     45.0f    // how fast police follow your lane
-#define STEER_STEP       10       // px per encoder click
-#define MAX_STARS        5
+#define POLICE_SPEED_START 40.0f  // how fast police catch up at the start (px per second)
+#define POLICE_SPEED_MAX   95.0f
+#define POLICE_SPEED_RAMP  0.8f   // added every second
+#define POLICE_STEER     40.0f    // how fast police follow your lane
+#define YIELD_SPEED      70.0f    // how fast cars move out of the police lane
+#define LANE_SLIDE       12.0f    // how fast your car slides to the next lane
+#define MAX_STARS        5        // this many crashes ends the run (most wanted)
+#define SIREN_SECONDS    1.4f     // flashing lights before the most-wanted screen
