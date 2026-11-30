@@ -34,10 +34,10 @@
 #define POLICE_CHANCE    0.12f    // chance per spawn
 #define POLICE_PER_STAR  0.06f    // extra chance per wanted star
 #define POLICE_WARNING   1.0f     // siren lights shown before police arrive
-#define POLICE_SPEED_START 40.0f  // how fast police catch up at the start (px per second)
-#define POLICE_SPEED_MAX   95.0f
-#define POLICE_SPEED_RAMP  0.8f   // added every second
-#define POLICE_STEER     40.0f    // how fast police follow your lane
+#define POLICE_SPEED_START 35.0f  // how fast police catch up at the start (px per second)
+#define POLICE_SPEED_MAX   80.0f
+#define POLICE_SPEED_RAMP  0.6f   // added every second
+#define POLICE_GAP       40.0f    // police keep this distance behind a blocking car
 #define YIELD_SPEED      70.0f    // how fast cars move out of the police lane
 #define LANE_SLIDE       12.0f    // how fast your car slides to the next lane
 #define MAX_STARS        5        // this many crashes ends the run (most wanted)

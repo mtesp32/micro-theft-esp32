@@ -65,7 +65,7 @@ void spawnTraffic() {
 
 void spawnPolice() {
   Car *c = freeSlot();
-  if (c) *c = {px, 275, 0, px, POLICE, 0, true};
+  if (c) *c = {LANES[lane], 275, 0, LANES[lane], POLICE, 0, true};   // takes your lane, then stays in it
 }
 
 // Traffic in the police lane moves over to make room.
@@ -111,17 +111,19 @@ Result update(float dt, int clicks) {
   giveWay();
   for (auto &c : cars) {
     if (!c.alive) continue;
-    if (c.type == POLICE) {
-      c.y -= policeSpeed() * dt;
-      float step = POLICE_STEER * dt;
-      c.x += constrain(px - c.x, -step, step);
-      if (c.y < -50) c.alive = false;
-    } else {
-      c.y += (speed - c.v) * dt;
-      float step = YIELD_SPEED * dt;
-      c.x += constrain(c.tx - c.x, -step, step);
-      if (c.y > 280) c.alive = false;
-    }
+    if (c.type == POLICE) continue;
+    c.y += (speed - c.v) * dt;
+    float step = YIELD_SPEED * dt;
+    c.x += constrain(c.tx - c.x, -step, step);
+    if (c.y > 280) c.alive = false;
+  }
+  // Police drive straight up their lane and brake behind a car that can't move over.
+  if (Car *p = police()) {
+    p->y -= policeSpeed() * dt;
+    for (auto &c : cars)
+      if (c.alive && c.type != POLICE && fabsf(c.x - p->x) < 20 && c.y < p->y && p->y - c.y < POLICE_GAP)
+        p->y = c.y + POLICE_GAP;
+    if (p->y < -50) p->alive = false;
   }
   // A car that catches up with a slower one in its lane takes its speed.
   for (auto &a : cars)
@@ -252,6 +254,16 @@ void render(uint32_t ms) {
     outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : C(0x3a1a55), C(0x0a0014));
   if (flash > 0)
     for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, RED);
+}
+
+// Game frozen behind a dark band with PAUSED.
+void renderPaused(uint32_t ms) {
+  render(ms);
+  gfx->fillRect(0, 92, 240, 58, C(0x0a0014));
+  gfx->writeFastHLine(0, 92, 240, C(0xff3ea5));
+  gfx->writeFastHLine(0, 149, 240, C(0xff3ea5));
+  drawSprite(SPR_PAUSED, 112);
+  drawSprite(SPR_RESUME, 138);
 }
 
 // Game frozen, whole screen edge flashing red/blue.

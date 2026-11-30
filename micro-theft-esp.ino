@@ -64,10 +64,12 @@ bool takePress() {
 // ---------- Screens ---------------------------------------------------------
 Mode mode = Mode::Intro;
 float modeT = 0;
+bool paused = false;     // press during the game toggles this
 
 void setMode(Mode m) {
   mode = m;
   modeT = 0;
+  paused = false;
   if (m == Mode::Intro) intro::reset();
   if (m == Mode::Play) game::reset();
 }
@@ -129,6 +131,8 @@ void loop() {
       if (modeT > LOADING_SECONDS) setMode(Mode::Play);
       break;
     case Mode::Play:
+      if (press) paused = !paused;
+      if (paused) { game::renderPaused(ms); break; }
       switch (game::update(dt, clicks)) {
         case game::CAUGHT: setMode(Mode::Caught); break;
         case game::MOST_WANTED: setMode(Mode::Siren); break;
