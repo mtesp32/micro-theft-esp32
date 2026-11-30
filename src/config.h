@@ -1,0 +1,40 @@
+#pragma once
+// All pins and tuning values live here.
+
+// ---------- Display (GC9A01, 240x240, SPI) ---------------------------------
+#define TFT_SCK   7
+#define TFT_MOSI  6
+#define TFT_CS    8
+#define TFT_DC    4
+#define TFT_RST   3
+#define SPI_HZ    80000000UL   // lower to 40000000UL if the picture shows noise
+
+// ---------- Rotary encoder (KY-040) ----------------------------------------
+#define ENC_CLK   10
+#define ENC_DT    5
+#define ENC_SW    2
+#define ENC_REVERSE 0          // 1 = swap left/right
+
+// ---------- Display extras --------------------------------------------------
+#define SHOW_FPS  1            // frame counter at the bottom of the screen
+
+// ---------- Intro -----------------------------------------------------------
+#define INTRO_SPEED      1.3f  // grid and palm speed
+#define LOADING_SECONDS  2.2f
+
+// ---------- Game ------------------------------------------------------------
+#define ROAD_SPEED_START 140.0f   // px per second
+#define ROAD_SPEED_MAX   280.0f
+#define ROAD_SPEED_RAMP  3.0f     // px per second, added every second
+#define SPAWN_START      1.3f     // seconds between cars at the start
+#define SPAWN_MIN        0.45f
+#define SPAWN_RAMP       0.015f   // seconds removed from the gap every second
+#define TAXI_PERCENT     20       // share of taxis in normal traffic
+#define POLICE_AFTER     8.0f     // no police before this many seconds
+#define POLICE_CHANCE    0.12f    // chance per spawn
+#define POLICE_PER_STAR  0.06f    // extra chance per wanted star
+#define POLICE_WARNING   1.0f     // siren lights shown before police arrive
+#define POLICE_SPEED     75.0f    // how fast police catch up (px per second)
+#define POLICE_STEER     45.0f    // how fast police follow your lane
+#define STEER_STEP       10       // px per encoder click
+#define MAX_STARS        5
