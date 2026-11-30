@@ -31,7 +31,9 @@
 #define SPAWN_MIN        0.45f
 #define SPAWN_RAMP       0.015f   // seconds removed from the gap every second
 #define TAXI_PERCENT     20       // share of taxis in normal traffic
-#define POLICE_AFTER     8.0f     // no police before this many seconds
+#define FIRST_POLICE_MIN 1.5f     // first police warning comes at a random second in this range;
+#define FIRST_POLICE_MAX 4.5f     // the car shows up ~1 s later (MAX 0 = off)
+#define POLICE_AFTER     8.0f     // no random police before this many seconds
 #define POLICE_CHANCE    0.12f    // chance per spawn
 #define POLICE_PER_STAR  0.06f    // extra chance per wanted star
 #define POLICE_WARNING   1.0f     // siren lights shown before police arrive

@@ -18,6 +18,10 @@ const float LANES[3] = {86, 120, 154};
 Car cars[MAX_CARS];
 float px, scroll, t, spawnIn, flash, invuln, warn;
 int lane, stars;
+bool firstPolice;      // the early police car has come
+float firstPoliceAt;   // when it comes this run (random)
+
+float frand(float a, float b) { return a + (b - a) * (esp_random() % 10000) / 10000.0f; }
 
 void reset() {
   for (auto &c : cars) c.alive = false;
@@ -28,11 +32,12 @@ void reset() {
   flash = invuln = 0;
   warn = -1;
   stars = 0;
+  firstPolice = false;
+  firstPoliceAt = frand(FIRST_POLICE_MIN, FIRST_POLICE_MAX);
 }
 
 float roadSpeed() { return min(ROAD_SPEED_MAX, ROAD_SPEED_START + ROAD_SPEED_RAMP * t); }
 float policeSpeed() { return min(POLICE_SPEED_MAX, POLICE_SPEED_START + POLICE_SPEED_RAMP * t); }
-float frand(float a, float b) { return a + (b - a) * (esp_random() % 10000) / 10000.0f; }
 int laneOf(float x) { return constrain((int)lroundf((x - LANES[0]) / (LANES[1] - LANES[0])), 0, 2); }
 
 Car *freeSlot() {
@@ -65,7 +70,7 @@ void spawnTraffic() {
 
 void spawnPolice() {
   Car *c = freeSlot();
-  if (c) *c = {LANES[lane], 275, 0, LANES[lane], POLICE, 0, true};   // takes your lane, then stays in it
+  if (c) *c = {LANES[lane], 255, 0, LANES[lane], POLICE, 0, true};   // takes your lane, then stays in it
   if (DEBUG_LOG) Serial.printf("%.2f police spawn lane %d\n", t, lane);
 }
 
@@ -105,6 +110,10 @@ Result update(float dt, int clicks) {
     float chance = POLICE_CHANCE + stars * POLICE_PER_STAR;
     if (t > POLICE_AFTER && !police() && warn < 0 && frand(0, 1) < chance) warn = POLICE_WARNING;
     else spawnTraffic();
+  }
+  if (!firstPolice && FIRST_POLICE_MAX > 0 && t > firstPoliceAt && !police() && warn < 0) {
+    firstPolice = true;
+    warn = POLICE_WARNING;
   }
   if (warn >= 0) {
     warn -= dt;
