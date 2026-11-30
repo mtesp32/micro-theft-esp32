@@ -17,6 +17,7 @@
 
 // ---------- Display extras --------------------------------------------------
 #define SHOW_FPS  0            // 1 = frame counter at the bottom of the screen
+#define DEBUG_LOG 0            // 1 = print lane changes, hits and police to the serial port
 
 // ---------- Intro -----------------------------------------------------------
 #define INTRO_SPEED      1.3f  // grid and palm speed

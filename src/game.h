@@ -11,7 +11,7 @@ enum Result { RUNNING, CAUGHT, MOST_WANTED };
 struct Car { float x, y, v, tx; uint8_t type, col; bool alive; };
 
 const int MAX_CARS = 12;
-const int PLAYER_Y = 170;
+const int PLAYER_Y = 150;   // leaves room below to see police coming
 const int ROAD_L = 66, ROAD_W = 108;
 const float LANES[3] = {86, 120, 154};
 
@@ -66,6 +66,7 @@ void spawnTraffic() {
 void spawnPolice() {
   Car *c = freeSlot();
   if (c) *c = {LANES[lane], 275, 0, LANES[lane], POLICE, 0, true};   // takes your lane, then stays in it
+  if (DEBUG_LOG) Serial.printf("%.2f police spawn lane %d\n", t, lane);
 }
 
 // Traffic in the police lane moves over to make room.
@@ -93,7 +94,9 @@ Result update(float dt, int clicks) {
   float speed = roadSpeed();
   scroll += speed * dt;
 
+  int before = lane;
   lane = constrain(lane + clicks, 0, 2);
+  if (DEBUG_LOG && clicks) Serial.printf("%.2f lane %d -> %d (clicks %d) px=%.0f\n", t, before, lane, clicks, px);
   px += (LANES[lane] - px) * min(1.0f, dt * LANE_SLIDE);
 
   spawnIn -= dt;
@@ -137,6 +140,11 @@ Result update(float dt, int clicks) {
   invuln -= dt;
   for (auto &c : cars) {
     if (!c.alive || fabsf(c.x - px) >= 18 || fabsf(c.y - PLAYER_Y) >= 30) continue;
+    if (DEBUG_LOG) {
+      Serial.printf("%.2f HIT type=%d car x=%.0f y=%.0f tx=%.0f | px=%.0f lane=%d invuln=%.2f\n",
+                    t, c.type, c.x, c.y, c.tx, px, lane, invuln);
+      if (Car *p = police()) Serial.printf("      police x=%.0f y=%.0f\n", p->x, p->y);
+    }
     if (c.type == POLICE) return CAUGHT;
     if (invuln > 0) continue;
     c.alive = false;
@@ -167,11 +175,11 @@ bool sirenPhase(uint32_t ms) { return (ms / 150) % 2; }
 void policeGlow(const Car &c, uint32_t ms) {
   int x = (int)c.x, y = (int)c.y;
   if (sirenPhase(ms)) {
-    gfx->fillCircle(x - 7, y, 20, C(0x3a0618));
-    gfx->fillCircle(x - 7, y, 12, C(0x8a1030));
+    gfx->fillCircle(x - 4, y, 16, C(0x3a0618));
+    gfx->fillCircle(x - 4, y, 10, C(0x8a1030));
   } else {
-    gfx->fillCircle(x + 7, y, 20, C(0x06103a));
-    gfx->fillCircle(x + 7, y, 12, C(0x1a3aa0));
+    gfx->fillCircle(x + 4, y, 16, C(0x06103a));
+    gfx->fillCircle(x + 4, y, 10, C(0x1a3aa0));
   }
 }
 
@@ -218,10 +226,12 @@ void drawPlayer(int x, int y) {
   lights(x, y, 17);
 }
 
-// Flashing red/blue at the bottom edge of the screen: police behind you.
-void sirenEdge(uint32_t ms) {
-  if (sirenPhase(ms)) gfx->fillArc(120, 120, 119, 111, 95, 150, RED);
-  else gfx->fillArc(120, 120, 119, 111, 30, 85, BLUE);
+// Flashing red/blue marker at the bottom of the lane the police are coming up in.
+void sirenMarker(float x, uint32_t ms) {
+  int cx = (int)x;
+  bool a = sirenPhase(ms);
+  gfx->fillRoundRect(cx - 13, 224, 12, 6, 2, a ? RED : C(0x5a1020));
+  gfx->fillRoundRect(cx + 1, 224, 12, 6, 2, a ? C(0x1a3070) : BLUE);
 }
 
 void render(uint32_t ms) {
@@ -249,7 +259,8 @@ void render(uint32_t ms) {
   if (p) policeGlow(*p, ms);
   for (auto &c : cars) if (c.alive) drawCar(c, ms);
   if (invuln <= 0 || (ms / 80) % 2) drawPlayer((int)px, PLAYER_Y);
-  if (warn >= 0 || (p && p->y > PLAYER_Y)) sirenEdge(ms);
+  if (warn >= 0) sirenMarker(LANES[lane], ms);                 // police will take your lane
+  else if (p && p->y > 205) sirenMarker(p->x, ms);              // police still below the screen
 
   for (int i = 0; i < MAX_STARS; i++)
     outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
