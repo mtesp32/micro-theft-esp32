@@ -43,5 +43,5 @@
 #define POLICE_GAP       40.0f    // police keep this distance behind a blocking car
 #define YIELD_SPEED      70.0f    // how fast cars move out of the police lane
 #define LANE_SLIDE       12.0f    // how fast your car slides to the next lane
-#define MAX_STARS        5        // this many crashes ends the run (most wanted)
-#define SIREN_SECONDS    1.4f     // flashing lights before the most-wanted screen
+#define MAX_STARS        5        // this many crashes ends the run (wanted)
+#define SIREN_SECONDS    1.4f     // flashing lights before the wanted screen

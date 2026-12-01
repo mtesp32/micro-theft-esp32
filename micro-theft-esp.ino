@@ -5,7 +5,7 @@
      intro  -> press to start
      game   -> turn to change lanes. Hitting a car = +1 wanted star,
                hitting the police = caught. Police come from behind.
-     end    -> caught by police, or most wanted after 5 stars.
+     end    -> caught by police, or wanted after 5 stars.
                Press to retry.
 
    Library: "GFX Library for Arduino" (Arduino_GFX) by moononournation.
@@ -135,21 +135,21 @@ void loop() {
       if (paused) { game::renderPaused(ms); break; }
       switch (game::update(dt, clicks)) {
         case game::CAUGHT: setMode(Mode::Caught); break;
-        case game::MOST_WANTED: setMode(Mode::Siren); break;
+        case game::WANTED: setMode(Mode::Siren); break;
         default: break;
       }
       game::render(ms);
       break;
     case Mode::Siren:
       game::renderSiren(ms);
-      if (modeT > SIREN_SECONDS) setMode(Mode::MostWanted);
+      if (modeT > SIREN_SECONDS) setMode(Mode::Wanted);
       break;
     case Mode::Caught:
       game::renderCaught(modeT);
       if (press && modeT > 0.6f) setMode(Mode::Play);
       break;
-    case Mode::MostWanted:
-      game::renderMostWanted(modeT);
+    case Mode::Wanted:
+      game::renderWanted(modeT);
       if (press && modeT > 0.6f) setMode(Mode::Play);
       break;
   }

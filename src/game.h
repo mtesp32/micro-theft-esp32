@@ -7,7 +7,7 @@
 namespace game {
 
 enum Type : uint8_t { CIV, TAXI, POLICE };
-enum Result { RUNNING, CAUGHT, MOST_WANTED };
+enum Result { RUNNING, CAUGHT, WANTED };
 struct Car { float x, y, v, tx; uint8_t type, col; bool alive; };
 
 const int MAX_CARS = 12;
@@ -159,7 +159,7 @@ Result update(float dt, int clicks) {
     c.alive = false;
     flash = 0.25f;
     invuln = 0.6f;
-    if (++stars >= MAX_STARS) return MOST_WANTED;
+    if (++stars >= MAX_STARS) return WANTED;
   }
   return RUNNING;
 }
@@ -326,6 +326,6 @@ void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   if (tm > 0.6f) drawSprite(SPR_RETRY, 198);
 }
 void renderCaught(float tm) { renderEnd(tm, SPR_WANTED, SPR_CAUGHT); }
-void renderMostWanted(float tm) { renderEnd(tm, SPR_MOST_WANTED, SPR_FIVE); }
+void renderWanted(float tm) { renderEnd(tm, SPR_WANTED, SPR_FIVE); }
 
 }  // namespace game
