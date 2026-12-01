@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/images/logo.png" alt="Micro Theft ESP logo" width="140"></p>
+<p align="center"><img src="docs/images/logo.png" alt="Micro Theft ESP32 logo" width="140"></p>
 
-<h1 align="center">Micro Theft ESP</h1>
+<h1 align="center">Micro Theft ESP32</h1>
 
 A tiny top-down driving game for a round 240×240 display, played with one rotary encoder.
 

@@ -1,4 +1,4 @@
-# Micro Theft ESP: agent guide
+# Micro Theft ESP32: agent guide
 
 Instructions for any AI coding agent working in this repository. Read this file fully before changing anything.
 

@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Micro Theft ESP - a tiny top-down driving game.
+   Micro Theft ESP32 - a tiny top-down driving game.
    ESP32-C3 + GC9A01 (240x240 round display) + KY-040 rotary encoder.
 
      intro  -> press to start
