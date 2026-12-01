@@ -20,7 +20,7 @@ There are no automated tests. Check changes by compiling and playing on the boar
 
 ## Architecture
 
-- `micro-theft-esp.ino`: display setup, encoder input, the screen state machine (`src/mode.h`) and the frame loop. Every frame is drawn into an off-screen canvas and sent to the display once.
+- `micro-theft-esp32.ino`: display setup, encoder input, the screen state machine (`src/mode.h`) and the frame loop. Every frame is drawn into an off-screen canvas and sent to the display once.
 - `src/config.h`: pins and all tuning values. No other file defines pins or gameplay numbers.
 - `src/gfxutil.h`: colors and drawing helpers (curves, palms, stars).
 - `src/intro.h`, `src/game.h`: the screens. Each lives in its own namespace and is header-only, included from the `.ino` in order.

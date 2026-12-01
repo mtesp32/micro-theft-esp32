@@ -46,7 +46,7 @@ Tested with board package **esp32 3.3.11** and **GFX Library for Arduino 1.6.7**
 
 1. *Tools → Board → Boards Manager*: install **esp32** by Espressif.
 2. *Tools → Manage Libraries*: install **GFX Library for Arduino** by moononournation.
-3. Open `micro-theft-esp.ino`.
+3. Open `micro-theft-esp32.ino`.
 4. *Tools*: set the board to **ESP32C3 Dev Module** and *USB CDC On Boot* to **Enabled**, then choose your port.
 5. Click **Upload**.
 
