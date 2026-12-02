@@ -1,5 +1,6 @@
 #pragma once
-// Start menu over the moving intro scene: turn to choose, press to confirm.
+// Start menu over the moving intro scene, plus the How to play screen.
+// Turn to choose, press to confirm.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
@@ -7,8 +8,8 @@
 
 namespace menu {
 
-enum Item { PLAY, SETTINGS, COUNT };
-enum Choice { NONE, START };
+enum Item { PLAY, HOW_TO, SETTINGS, COUNT };
+enum Choice { NONE, START, SHOW_HOW_TO };
 
 int selected = PLAY;
 float soonUntil = 0;   // "Coming soon" note stays until this time
@@ -28,6 +29,7 @@ Choice update(float dt, int clicks, bool press) {
   }
   if (!press) return NONE;
   if (selected == PLAY) return START;
+  if (selected == HOW_TO) return SHOW_HOW_TO;
   soonUntil = T + MENU_SOON_SECONDS;   // settings have no options yet
   return NONE;
 }
@@ -35,17 +37,30 @@ Choice update(float dt, int clicks, bool press) {
 void render(float dt) {
   intro::renderScene(dt);
   const uint16_t panel = C(0x0a0014), pink = C(0xff3ea5);
-  gfx->fillRoundRect(40, 74, 160, 112, 16, panel);
-  gfx->drawRoundRect(40, 74, 160, 112, 16, pink);
-  gfx->drawRoundRect(41, 75, 158, 110, 15, pink);
+  gfx->fillCircle(120, 120, 92, panel);
+  gfx->drawCircle(120, 120, 92, pink);
+  gfx->drawCircle(120, 120, 91, pink);
 
-  const Sprite *items[COUNT] = {&SPR_MENU_PLAY, &SPR_MENU_SETTINGS};
-  const int ys[COUNT] = {104, 144};
+  const Sprite *items[COUNT] = {&SPR_MENU_PLAY, &SPR_MENU_HOWTO, &SPR_MENU_SETTINGS};
+  const int ys[COUNT] = {88, 120, 152};
   for (int i = 0; i < COUNT; i++) {
-    if (i == selected) gfx->fillRoundRect(54, ys[i] - 17, 132, 34, 17, pink);
+    if (i == selected) gfx->fillRoundRect(52, ys[i] - 14, 136, 28, 14, pink);
     drawSprite(*items[i], ys[i]);
   }
-  if (T < soonUntil) drawSprite(SPR_SOON, 172);
+  if (T < soonUntil) drawSprite(SPR_SOON, 184);
+}
+
+// The rules on one screen; press goes back to the menu.
+void renderHowTo() {
+  gfx->fillScreen(C(0x14002e));
+  drawSprite(SPR_MENU_HOWTO, 50);
+  gfx->drawFastHLine(70, 68, 100, C(0xff3ea5));
+  drawSprite(SPR_HOW1, 86);
+  drawSprite(SPR_HOW2, 106);
+  drawSprite(SPR_HOW3, 134);
+  drawSprite(SPR_HOW4, 154);
+  drawSprite(SPR_HOW5, 174);
+  drawSprite(SPR_BACK, 206);
 }
 
 }  // namespace menu

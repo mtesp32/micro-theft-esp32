@@ -3,7 +3,7 @@
    ESP32-C3 + GC9A01 (240x240 round display) + KY-040 rotary encoder.
 
      intro  -> press to open the start menu
-     menu   -> turn to choose Play or Settings, press to confirm
+     menu   -> turn to choose Play, How to play or Settings, press to confirm
                (settings have no options yet)
      game   -> turn to change lanes. Hitting a car = +1 wanted star,
                hitting the police = caught. Police come from behind.
@@ -74,7 +74,6 @@ void setMode(Mode m) {
   modeT = 0;
   paused = false;
   if (m == Mode::Intro) intro::reset();
-  if (m == Mode::Menu) menu::reset();
   if (m == Mode::Play) game::reset();
 }
 
@@ -128,11 +127,19 @@ void loop() {
   switch (mode) {
     case Mode::Intro:
       intro::render(dt);
-      if (press) setMode(Mode::Menu);
+      if (press) { menu::reset(); setMode(Mode::Menu); }
       break;
     case Mode::Menu:
-      if (menu::update(dt, clicks, press) == menu::START) setMode(Mode::Loading);
+      switch (menu::update(dt, clicks, press)) {
+        case menu::START: setMode(Mode::Loading); break;
+        case menu::SHOW_HOW_TO: setMode(Mode::HowTo); break;
+        default: break;
+      }
       menu::render(dt);
+      break;
+    case Mode::HowTo:
+      menu::renderHowTo();
+      if (press) setMode(Mode::Menu);   // keeps the menu selection
       break;
     case Mode::Loading:
       game::renderLoading(modeT);
