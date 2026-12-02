@@ -33,7 +33,8 @@ void reset() { T = 0; }
 inline float rowY(float q) { return HORIZON + 74 * q * q; }
 inline float lineX(int i, float y) { return 120 + i * 8 + i * 52 * (y - HORIZON) / 74; }
 
-void render(float dt) {
+// Sunset, moving grid and palms; shared by the intro and the start menu.
+void renderScene(float dt) {
   T += dt;
   for (int y = 0; y < HORIZON; y++) gfx->writeFastHLine(0, y, 240, skyRow[y]);
   for (int i = 0; i <= SUN_R * 2; i++) {
@@ -64,6 +65,10 @@ void render(float dt) {
       palm(lineX(side * 6, y), y, side * (4 + 10 * t), 46 + 130 * t, C(col), 0.6f + 1.1f * t);
   }
 
+}
+
+void render(float dt) {
+  renderScene(dt);
   drawSprite(SPR_LOGO);
   if (T > 1.2f && ((int)(T * 2) % 2 == 0)) drawSprite(SPR_PRESS_START, 212);
 }

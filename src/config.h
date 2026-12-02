@@ -23,6 +23,9 @@
 #define INTRO_SPEED      1.3f  // grid and palm speed
 #define LOADING_SECONDS  1.2f
 
+// ---------- Start menu ------------------------------------------------------
+#define MENU_SOON_SECONDS 1.5f   // how long "Coming soon" shows for settings
+
 // ---------- Game ------------------------------------------------------------
 #define ROAD_SPEED_START 140.0f   // px per second
 #define ROAD_SPEED_MAX   280.0f

@@ -7,6 +7,7 @@ A tiny top-down driving game for a round 240×240 display, played with one rotar
 A fan-made, non-commercial project. It is not affiliated with any game series.
 
 - **Intro:** sunset, a moving grid and palm trees, then *press to start*.
+- **Menu:** turn the knob to choose *Play* or *Settings* and press to confirm. Settings have no options yet.
 - **Game:** turn the knob to change lanes. Hitting a car gives you a wanted star. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause.
 - **End:** caught by the police, or *wanted* after 5 stars. The screen shows your stars and how long you lasted. Press to retry.
 

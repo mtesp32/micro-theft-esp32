@@ -2,7 +2,9 @@
    Micro Theft ESP32 - a tiny top-down driving game.
    ESP32-C3 + GC9A01 (240x240 round display) + KY-040 rotary encoder.
 
-     intro  -> press to start
+     intro  -> press to open the start menu
+     menu   -> turn to choose Play or Settings, press to confirm
+               (settings have no options yet)
      game   -> turn to change lanes. Hitting a car = +1 wanted star,
                hitting the police = caught. Police come from behind.
      end    -> caught by police, or wanted after 5 stars.
@@ -26,6 +28,7 @@ Arduino_GFX *gfx = canvas;
 #include "src/sprites.h"
 #include "src/intro.h"
 #include "src/game.h"
+#include "src/menu.h"
 #include "src/mode.h"
 
 // ---------- Encoder: interrupt-driven, one step per detent -----------------
@@ -71,6 +74,7 @@ void setMode(Mode m) {
   modeT = 0;
   paused = false;
   if (m == Mode::Intro) intro::reset();
+  if (m == Mode::Menu) menu::reset();
   if (m == Mode::Play) game::reset();
 }
 
@@ -124,7 +128,11 @@ void loop() {
   switch (mode) {
     case Mode::Intro:
       intro::render(dt);
-      if (press) setMode(Mode::Loading);
+      if (press) setMode(Mode::Menu);
+      break;
+    case Mode::Menu:
+      if (menu::update(dt, clicks, press) == menu::START) setMode(Mode::Loading);
+      menu::render(dt);
       break;
     case Mode::Loading:
       game::renderLoading(modeT);
