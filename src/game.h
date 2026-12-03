@@ -22,6 +22,7 @@ Coin coins[MAX_COINS];
 float px, scroll, t, spawnIn, flash, invuln, warn;
 float coinIn, coinPop;   // time to the next coin row; short pop after a pickup
 int lane, stars, coinCount;
+int endChoice = 0;       // end screen: 0 = retry, 1 = back to the menu
 bool firstPolice;      // the early police car has come
 float firstPoliceAt;   // when it comes this run (random)
 
@@ -389,7 +390,7 @@ void renderLoading(float tm) {
   drawSprite(*jokes[(int)(tm / 0.75f) % 3], 156);
 }
 
-// Shared end screen: title, stars, reason, coins and seconds survived, retry.
+// Shared end screen: title, stars, reason, coins and seconds survived, then retry or menu.
 void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   gfx->fillScreen(C(0x14002e));
   drawSprite(title, 74);
@@ -406,7 +407,11 @@ void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   gfx->setTextColor(C(0xffe066));
   gfx->setCursor(x + 18, 168);
   gfx->print(buf);
-  if (tm > 0.6f) drawSprite(SPR_RETRY, 198);
+  if (tm > 0.6f) {   // turn to choose, press to confirm
+    gfx->fillRoundRect(endChoice == 0 ? 53 : 123, 193, 64, 22, 11, C(0xff3ea5));
+    drawSprite(SPR_END_RETRY, 204, -35);
+    drawSprite(SPR_END_MENU, 204, 35);
+  }
 }
 void renderCaught(float tm) { renderEnd(tm, SPR_WANTED, SPR_CAUGHT); }
 void renderWanted(float tm) { renderEnd(tm, SPR_WANTED, SPR_FIVE); }

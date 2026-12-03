@@ -56,7 +56,7 @@
 #define COIN_SPACING     36.0f    // px between coins in a row
 
 // ---------- 3D view ---------------------------------------------------------
-#define VIEW_3D_DEFAULT  1        // 1 = chase camera (3D), 0 = top-down (2D)
+#define VIEW_3D_DEFAULT  1        // view on the first start: 1 = chase camera (3D), 0 = top-down (2D)
 #define SPEED_3D         3.5f     // the 3D road is this much faster and longer than the 2D one
 #define AHEAD_3D         800.0f   // how far ahead cars and coins appear in 3D (game px)
 #define CURVE_MAX        0.0016f  // how hard the 3D road bends (0 = straight)

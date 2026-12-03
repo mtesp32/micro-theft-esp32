@@ -10,9 +10,9 @@ struct Sprite {
   bool keyed;             // true: SPRITE_KEY pixels are transparent
 };
 
-inline void drawSprite(const Sprite &s, int16_t dy = 0) {
+inline void drawSprite(const Sprite &s, int16_t dy = 0, int16_t dx = 0) {
   if (s.keyed)
-    gfx->draw16bitRGBBitmapWithTranColor(s.x, s.y + dy, (uint16_t *)s.px, SPRITE_KEY, s.w, s.h);
+    gfx->draw16bitRGBBitmapWithTranColor(s.x + dx, s.y + dy, (uint16_t *)s.px, SPRITE_KEY, s.w, s.h);
   else
-    gfx->draw16bitRGBBitmap(s.x, s.y + dy, (uint16_t *)s.px, s.w, s.h);
+    gfx->draw16bitRGBBitmap(s.x + dx, s.y + dy, (uint16_t *)s.px, s.w, s.h);
 }

@@ -5,12 +5,14 @@
      intro  -> press to open the start menu
      menu   -> turn to choose Play, How to play or Settings, press to confirm
                (settings have no options yet)
-     game   -> seen from behind the car (3D) or from above (2D), see
-               VIEW_3D_DEFAULT. Turn to change lanes and collect coins.
+     mode   -> after Play: swipe between 3D and 2D, press to start.
+               The choice is remembered.
+     game   -> seen from behind the car (3D) or from above (2D).
+               Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
                hitting the police = caught. Police come from behind.
      end    -> caught by police, or wanted after 5 stars.
-               Press to retry.
+               Turn to choose Retry or Menu, press to confirm.
 
    Library: "GFX Library for Arduino" (Arduino_GFX) by moononournation.
    Pins and tuning: src/config.h. Logo and text images: src/sprites.h
@@ -18,6 +20,7 @@
    =========================================================================== */
 
 #include <Arduino_GFX_Library.h>
+#include <Preferences.h>
 #include "src/config.h"
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
@@ -71,11 +74,13 @@ bool takePress() {
 Mode mode = Mode::Intro;
 float modeT = 0;
 bool paused = false;     // press during the game toggles this
+Preferences prefs;       // remembers the chosen view across restarts
 
 void setMode(Mode m) {
   mode = m;
   modeT = 0;
   paused = false;
+  game::endChoice = 0;
   if (m == Mode::Intro) intro::reset();
   if (m == Mode::Play) game::reset();
 }
@@ -120,7 +125,8 @@ void setup() {
 
   intro::init();
   view3d::init();
-  game::setView3d(VIEW_3D_DEFAULT);
+  prefs.begin("mtesp32", false);
+  game::setView3d(prefs.getBool("view3d", VIEW_3D_DEFAULT));
   setMode(Mode::Intro);
 }
 
@@ -142,7 +148,7 @@ void loop() {
       break;
     case Mode::Menu:
       switch (menu::update(dt, clicks, press)) {
-        case menu::START: setMode(Mode::Loading); break;
+        case menu::START: menu::openModes(game::view3d); setMode(Mode::Modes); break;
         case menu::SHOW_HOW_TO: setMode(Mode::HowTo); break;
         default: break;
       }
@@ -151,6 +157,17 @@ void loop() {
     case Mode::HowTo:
       menu::renderHowTo();
       if (press) setMode(Mode::Menu);   // keeps the menu selection
+      break;
+    case Mode::Modes:
+      if (menu::updateModes(dt, clicks, press)) {
+        bool want3d = menu::modeSel == 0;
+        if (want3d != game::view3d) {
+          game::setView3d(want3d);
+          prefs.putBool("view3d", want3d);
+        }
+        setMode(Mode::Loading);
+      }
+      menu::renderModes();
       break;
     case Mode::Loading:
       game::renderLoading(modeT);
@@ -172,12 +189,14 @@ void loop() {
       if (modeT > SIREN_SECONDS) setMode(Mode::Wanted);
       break;
     case Mode::Caught:
-      game::renderCaught(modeT);
-      if (press && modeT > 0.6f) setMode(Mode::Play);
-      break;
     case Mode::Wanted:
-      game::renderWanted(modeT);
-      if (press && modeT > 0.6f) setMode(Mode::Play);
+      game::endChoice = constrain(game::endChoice + clicks, 0, 1);
+      if (mode == Mode::Caught) game::renderCaught(modeT);
+      else game::renderWanted(modeT);
+      if (press && modeT > 0.6f) {
+        if (game::endChoice == 0) setMode(Mode::Play);
+        else { menu::reset(); setMode(Mode::Menu); }
+      }
       break;
   }
   if (SHOW_FPS) drawFps();
