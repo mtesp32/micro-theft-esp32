@@ -25,6 +25,18 @@ int lane, stars, coinCount;
 bool firstPolice;      // the early police car has come
 float firstPoliceAt;   // when it comes this run (random)
 
+// The same rules run under both cameras. The 3D road is faster and longer,
+// so its speeds and distances are stretched by `stretch`.
+bool view3d = false;
+float stretch = 1;                    // speed and distance factor of the current view
+float ahead = PLAYER_Y + 30;          // how far ahead of the player things appear
+void setView3d(bool on) {
+  view3d = on;
+  stretch = on ? SPEED_3D : 1;
+  ahead = on ? AHEAD_3D : PLAYER_Y + 30;
+}
+float spawnY() { return PLAYER_Y - ahead; }
+
 float frand(float a, float b) { return a + (b - a) * (esp_random() % 10000) / 10000.0f; }
 
 void reset() {
@@ -44,7 +56,7 @@ void reset() {
   firstPoliceAt = frand(FIRST_POLICE_MIN, FIRST_POLICE_MAX);
 }
 
-float roadSpeed() { return min(ROAD_SPEED_MAX, ROAD_SPEED_START + ROAD_SPEED_RAMP * t); }
+float roadSpeed() { return stretch * min(ROAD_SPEED_MAX, ROAD_SPEED_START + ROAD_SPEED_RAMP * t); }
 float policeSpeed() { return min(POLICE_SPEED_MAX, POLICE_SPEED_START + POLICE_SPEED_RAMP * t); }
 int laneOf(float x) { return constrain((int)lroundf((x - LANES[0]) / (LANES[1] - LANES[0])), 0, 2); }
 
@@ -68,8 +80,8 @@ void spawnTraffic() {
   if (!c) return;
   for (int tries = 0; tries < 3; tries++) {
     int l = esp_random() % 3;
-    if (!laneClear(l, -30, 70, nullptr)) continue;
-    *c = {LANES[l], -30, frand(55, 95), LANES[l],
+    if (!laneClear(l, spawnY(), 70 * stretch, nullptr)) continue;
+    *c = {LANES[l], spawnY(), frand(55, 95) * stretch, LANES[l],
           (uint8_t)((int)(esp_random() % 100) < TAXI_PERCENT ? TAXI : CIV),
           (uint8_t)(esp_random() % 3), true};
     return;
@@ -83,7 +95,7 @@ void spawnCoins() {
     Coin *c = nullptr;
     for (auto &k : coins) if (!k.alive) { c = &k; break; }
     if (!c) return;
-    *c = {LANES[l], -30.0f - i * COIN_SPACING, true};
+    *c = {LANES[l], spawnY() - i * COIN_SPACING * stretch, true};
   }
 }
 
@@ -108,8 +120,12 @@ void giveWay() {
     } else {
       opts[n++] = 1;
     }
-    for (int i = 0; i < n; i++)
-      if (laneClear(opts[i], c.y, 40, &c)) { c.tx = LANES[opts[i]]; break; }
+    // Never cut in right in front of the player.
+    bool nearPlayer = c.y > PLAYER_Y - 80 * stretch && c.y < PLAYER_Y + 40;
+    for (int i = 0; i < n; i++) {
+      if (nearPlayer && opts[i] == lane) continue;
+      if (laneClear(opts[i], c.y, 40 * stretch, &c)) { c.tx = LANES[opts[i]]; break; }
+    }
   }
 }
 
@@ -171,11 +187,12 @@ Result update(float dt, int clicks) {
   }
   // Police drive straight up their lane and brake behind a car that can't move over.
   if (Car *p = police()) {
-    p->y -= policeSpeed() * dt;
+    // Once past the player they pull away at road pace.
+    p->y -= policeSpeed() * (p->y < PLAYER_Y - 30 ? stretch : 1) * dt;
     for (auto &c : cars)
       if (c.alive && c.type != POLICE && fabsf(c.x - p->x) < 20 && c.y < p->y && p->y - c.y < POLICE_GAP)
         p->y = c.y + POLICE_GAP;
-    if (p->y < -50) p->alive = false;
+    if (p->y < spawnY() - 20) p->alive = false;
   }
   // A car that catches up with a slower one in its lane takes its speed.
   for (auto &a : cars)

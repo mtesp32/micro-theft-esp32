@@ -2,7 +2,7 @@
 
 <h1 align="center">Micro Theft ESP32</h1>
 
-A tiny top-down driving game for a round 240×240 display, played with one rotary encoder.
+A tiny driving game for a round 240×240 display, played with one rotary encoder. You see the road from behind the car (3D) or from above (2D).
 
 A fan-made, non-commercial project. It is not affiliated with any game series.
 
@@ -66,7 +66,7 @@ arduino-cli upload -p /dev/cu.usbmodem1101 .
 
 ## Tuning
 
-Speed, traffic, police, coin and lane values are all in [`src/config.h`](src/config.h). If the picture shows noise, lower `SPI_HZ` to `40000000UL`. If steering feels reversed, set `ENC_REVERSE` to `1`. Set `SHOW_FPS` to `1` for a frame counter.
+Speed, traffic, police, coin and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera: `1` is the 3D chase view, `0` the 2D top-down view. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. If the picture shows noise, lower `SPI_HZ` to `40000000UL`. If steering feels reversed, set `ENC_REVERSE` to `1`. Set `SHOW_FPS` to `1` for a frame counter.
 
 ## Logo and text images
 

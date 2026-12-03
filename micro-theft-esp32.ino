@@ -1,11 +1,13 @@
 /* ===========================================================================
-   Micro Theft ESP32 - a tiny top-down driving game.
+   Micro Theft ESP32 - a tiny driving game.
    ESP32-C3 + GC9A01 (240x240 round display) + KY-040 rotary encoder.
 
      intro  -> press to open the start menu
      menu   -> turn to choose Play, How to play or Settings, press to confirm
                (settings have no options yet)
-     game   -> turn to change lanes. Hitting a car = +1 wanted star,
+     game   -> seen from behind the car (3D) or from above (2D), see
+               VIEW_3D_DEFAULT. Turn to change lanes and collect coins.
+               Hitting a car = +1 wanted star,
                hitting the police = caught. Police come from behind.
      end    -> caught by police, or wanted after 5 stars.
                Press to retry.
@@ -28,6 +30,7 @@ Arduino_GFX *gfx = canvas;
 #include "src/sprites.h"
 #include "src/intro.h"
 #include "src/game.h"
+#include "src/view3d.h"
 #include "src/menu.h"
 #include "src/mode.h"
 
@@ -77,6 +80,12 @@ void setMode(Mode m) {
   if (m == Mode::Play) game::reset();
 }
 
+// The running game through the chosen camera: chase view (3D) or top-down (2D).
+void drawGame(uint32_t ms) {
+  if (game::view3d) view3d::render(ms);
+  else game::render(ms);
+}
+
 // ---------- Frame counter ---------------------------------------------------
 int fps = 0;
 void drawFps() {
@@ -110,6 +119,8 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(ENC_DT), encISR, CHANGE);
 
   intro::init();
+  view3d::init();
+  game::setView3d(VIEW_3D_DEFAULT);
   setMode(Mode::Intro);
 }
 
@@ -147,16 +158,16 @@ void loop() {
       break;
     case Mode::Play:
       if (press) paused = !paused;
-      if (paused) { game::render(ms); game::drawPaused(); break; }
+      if (paused) { drawGame(ms); game::drawPaused(); break; }
       switch (game::update(dt, clicks)) {
         case game::CAUGHT: setMode(Mode::Caught); break;
         case game::WANTED: setMode(Mode::Siren); break;
         default: break;
       }
-      game::render(ms);
+      drawGame(ms);
       break;
     case Mode::Siren:
-      game::render(ms);
+      drawGame(ms);
       game::drawSirenRing(ms);
       if (modeT > SIREN_SECONDS) setMode(Mode::Wanted);
       break;
