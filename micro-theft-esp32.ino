@@ -147,7 +147,7 @@ void loop() {
       break;
     case Mode::Play:
       if (press) paused = !paused;
-      if (paused) { game::renderPaused(ms); break; }
+      if (paused) { game::render(ms); game::drawPaused(); break; }
       switch (game::update(dt, clicks)) {
         case game::CAUGHT: setMode(Mode::Caught); break;
         case game::WANTED: setMode(Mode::Siren); break;
@@ -156,7 +156,8 @@ void loop() {
       game::render(ms);
       break;
     case Mode::Siren:
-      game::renderSiren(ms);
+      game::render(ms);
+      game::drawSirenRing(ms);
       if (modeT > SIREN_SECONDS) setMode(Mode::Wanted);
       break;
     case Mode::Caught:

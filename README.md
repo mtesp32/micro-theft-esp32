@@ -8,8 +8,8 @@ A fan-made, non-commercial project. It is not affiliated with any game series.
 
 - **Intro:** sunset, a moving grid and palm trees, then *press to start*.
 - **Menu:** turn the knob to choose *Play*, *How to play* or *Settings* and press to confirm. Settings have no options yet.
-- **Game:** turn the knob to change lanes. Hitting a car gives you a wanted star. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause.
-- **End:** caught by the police, or *wanted* after 5 stars. The screen shows your stars and how long you lasted. Press to retry.
+- **Game:** turn the knob to change lanes and collect the gold coins. Hitting a car gives you a wanted star. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause.
+- **End:** caught by the police, or *wanted* after 5 stars. The screen shows your stars, your coins and how long you lasted. Press to retry.
 
 Traffic and police get faster over time, and the more stars you have, the more often police show up.
 
@@ -66,7 +66,7 @@ arduino-cli upload -p /dev/cu.usbmodem1101 .
 
 ## Tuning
 
-Speed, traffic, police and lane values are all in [`src/config.h`](src/config.h). If the picture shows noise, lower `SPI_HZ` to `40000000UL`. If steering feels reversed, set `ENC_REVERSE` to `1`. Set `SHOW_FPS` to `1` for a frame counter.
+Speed, traffic, police, coin and lane values are all in [`src/config.h`](src/config.h). If the picture shows noise, lower `SPI_HZ` to `40000000UL`. If steering feels reversed, set `ENC_REVERSE` to `1`. Set `SHOW_FPS` to `1` for a frame counter.
 
 ## Logo and text images
 

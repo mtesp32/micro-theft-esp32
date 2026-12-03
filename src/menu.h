@@ -55,12 +55,13 @@ void renderHowTo() {
   gfx->fillScreen(C(0x14002e));
   drawSprite(SPR_MENU_HOWTO, 50);
   gfx->drawFastHLine(70, 68, 100, C(0xff3ea5));
-  drawSprite(SPR_HOW1, 86);
-  drawSprite(SPR_HOW2, 106);
-  drawSprite(SPR_HOW3, 134);
-  drawSprite(SPR_HOW4, 154);
-  drawSprite(SPR_HOW5, 174);
-  drawSprite(SPR_BACK, 206);
+  drawSprite(SPR_HOW1, 84);
+  drawSprite(SPR_HOW2, 102);
+  drawSprite(SPR_HOW_COINS, 124);
+  drawSprite(SPR_HOW3, 146);
+  drawSprite(SPR_HOW4, 164);
+  drawSprite(SPR_HOW5, 182);
+  drawSprite(SPR_BACK, 208);
 }
 
 }  // namespace menu

@@ -1,5 +1,5 @@
 #pragma once
-// The driving game, the loading screen and the two end screens.
+// The driving game (rules and top-down view), the loading screen and the two end screens.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
@@ -8,16 +8,20 @@ namespace game {
 
 enum Type : uint8_t { CIV, TAXI, POLICE };
 enum Result { RUNNING, CAUGHT, WANTED };
-struct Car { float x, y, v, tx; uint8_t type, col; bool alive; };
+struct Car { float x, y, v, tx; uint8_t type, col; bool alive; float py = 0; };   // py: y one frame ago
+struct Coin { float x, y; bool alive; };
 
 const int MAX_CARS = 12;
+const int MAX_COINS = 12;
 const int PLAYER_Y = 150;   // leaves room below to see police coming
 const int ROAD_L = 66, ROAD_W = 108;
 const float LANES[3] = {86, 120, 154};
 
 Car cars[MAX_CARS];
+Coin coins[MAX_COINS];
 float px, scroll, t, spawnIn, flash, invuln, warn;
-int lane, stars;
+float coinIn, coinPop;   // time to the next coin row; short pop after a pickup
+int lane, stars, coinCount;
 bool firstPolice;      // the early police car has come
 float firstPoliceAt;   // when it comes this run (random)
 
@@ -25,6 +29,10 @@ float frand(float a, float b) { return a + (b - a) * (esp_random() % 10000) / 10
 
 void reset() {
   for (auto &c : cars) c.alive = false;
+  for (auto &c : coins) c.alive = false;
+  coinIn = 1.5f;
+  coinPop = 0;
+  coinCount = 0;
   lane = 1;
   px = LANES[lane];
   scroll = t = 0;
@@ -65,6 +73,17 @@ void spawnTraffic() {
           (uint8_t)((int)(esp_random() % 100) < TAXI_PERCENT ? TAXI : CIV),
           (uint8_t)(esp_random() % 3), true};
     return;
+  }
+}
+
+// A short row of coins in one lane.
+void spawnCoins() {
+  int l = esp_random() % 3;
+  for (int i = 0; i < COIN_ROW; i++) {
+    Coin *c = nullptr;
+    for (auto &k : coins) if (!k.alive) { c = &k; break; }
+    if (!c) return;
+    *c = {LANES[l], -30.0f - i * COIN_SPACING, true};
   }
 }
 
@@ -120,7 +139,28 @@ Result update(float dt, int clicks) {
     if (warn < 0) spawnPolice();
   }
 
+  // Coins lie on the road. Driving over one picks it up.
+  coinIn -= dt;
+  coinPop -= dt;
+  if (coinIn <= 0) {
+    coinIn = frand(COIN_GAP_MIN, COIN_GAP_MAX);
+    spawnCoins();
+  }
+  for (auto &c : coins) {
+    if (!c.alive) continue;
+    float prev = c.y;
+    c.y += speed * dt;
+    if (fabsf(c.x - px) < 18 && c.y > PLAYER_Y - 22 && prev < PLAYER_Y + 22) {
+      c.alive = false;
+      coinCount++;
+      coinPop = 0.2f;
+    } else if (c.y > 290) {
+      c.alive = false;
+    }
+  }
+
   giveWay();
+  for (auto &c : cars) c.py = c.y;
   for (auto &c : cars) {
     if (!c.alive) continue;
     if (c.type == POLICE) continue;
@@ -145,10 +185,12 @@ Result update(float dt, int clicks) {
         a.v = b.v;
 
   // Collisions: car bodies are 20 x 34 px; lanes are 34 px apart, so only real overlaps count.
+  // The path since the last frame is checked, so a fast car can't jump over the player.
   flash -= dt;
   invuln -= dt;
   for (auto &c : cars) {
-    if (!c.alive || fabsf(c.x - px) >= 18 || fabsf(c.y - PLAYER_Y) >= 30) continue;
+    if (!c.alive || fabsf(c.x - px) >= 18) continue;
+    if (max(c.y, c.py) <= PLAYER_Y - 30 || min(c.y, c.py) >= PLAYER_Y + 30) continue;
     if (DEBUG_LOG) {
       Serial.printf("%.2f HIT type=%d car x=%.0f y=%.0f tx=%.0f | px=%.0f lane=%d invuln=%.2f\n",
                     t, c.type, c.x, c.y, c.tx, px, lane, invuln);
@@ -235,6 +277,34 @@ void drawPlayer(int x, int y) {
   lights(x, y, 17);
 }
 
+// A spinning gold coin. `spin` 0..1 is how far it is turned (1 = facing you).
+void drawCoin(int x, int y, float r, float spin) {
+  int ry = max(1, (int)(r + 0.5f)), rx = max(1, (int)(r * (0.3f + 0.7f * spin) + 0.5f));
+  gfx->fillEllipse(x, y, rx, ry, C(0xc98a00));
+  if (rx > 2 && ry > 2) gfx->fillEllipse(x, y, rx - 2, ry - 2, C(0xffd84a));
+  if (rx > 4) gfx->fillRect(x - 1, y - ry / 2, 2, ry, C(0xc98a00));
+}
+float coinSpin(uint32_t ms, float phase) { return fabsf(cosf(ms * 0.006f + phase)); }
+
+// Wanted stars, coin counter and the red ring after a crash. Shared by every view.
+void drawHud() {
+  for (int i = 0; i < MAX_STARS; i++)
+    outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
+  char buf[8];
+  snprintf(buf, sizeof buf, "%d", coinCount);
+  int w = 18 + (int)strlen(buf) * 12, x = 120 - w / 2;
+  drawCoin(x + 7, 53, coinPop > 0 ? 8 : 6, 1);
+  gfx->setTextSize(2);
+  gfx->setTextColor(C(0x0a0014));
+  gfx->setCursor(x + 19, 47);
+  gfx->print(buf);
+  gfx->setTextColor(C(0xffe066));
+  gfx->setCursor(x + 18, 46);
+  gfx->print(buf);
+  if (flash > 0)
+    for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, RED);
+}
+
 // Flashing red/blue marker at the bottom of the lane the police are coming up in.
 void sirenMarker(float x, uint32_t ms) {
   int cx = (int)x;
@@ -264,22 +334,19 @@ void render(uint32_t ms) {
     gfx->fillRect(136, y, 2, 20, C(0x3ef0ff));
   }
 
+  for (auto &c : coins)
+    if (c.alive) drawCoin((int)c.x, (int)c.y, 6, coinSpin(ms, c.x * 0.2f));
   Car *p = police();
   if (p) policeGlow(*p, ms);
   for (auto &c : cars) if (c.alive) drawCar(c, ms);
   if (invuln <= 0 || (ms / 80) % 2) drawPlayer((int)px, PLAYER_Y);
   if (warn >= 0) sirenMarker(LANES[lane], ms);                 // police will take your lane
   else if (p && p->y > 205) sirenMarker(p->x, ms);              // police still below the screen
-
-  for (int i = 0; i < MAX_STARS; i++)
-    outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
-  if (flash > 0)
-    for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, RED);
+  drawHud();
 }
 
-// Game frozen behind a dark band with PAUSED.
-void renderPaused(uint32_t ms) {
-  render(ms);
+// Dark band with PAUSED, drawn over the frozen game.
+void drawPaused() {
   gfx->fillRect(0, 92, 240, 58, C(0x0a0014));
   gfx->writeFastHLine(0, 92, 240, C(0xff3ea5));
   gfx->writeFastHLine(0, 149, 240, C(0xff3ea5));
@@ -287,9 +354,8 @@ void renderPaused(uint32_t ms) {
   drawSprite(SPR_RESUME, 138);
 }
 
-// Game frozen, whole screen edge flashing red/blue.
-void renderSiren(uint32_t ms) {
-  render(ms);
+// Whole screen edge flashing red/blue, drawn over the frozen game.
+void drawSirenRing(uint32_t ms) {
   bool a = sirenPhase(ms);
   gfx->fillArc(120, 120, 119, 104, 90, 270, a ? RED : BLUE);
   gfx->fillArc(120, 120, 119, 104, 270, 360, a ? BLUE : RED);
@@ -306,7 +372,7 @@ void renderLoading(float tm) {
   drawSprite(*jokes[(int)(tm / 0.75f) % 3], 156);
 }
 
-// Shared end screen: title, stars, reason, seconds survived, retry.
+// Shared end screen: title, stars, reason, coins and seconds survived, retry.
 void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   gfx->fillScreen(C(0x14002e));
   drawSprite(title, 74);
@@ -315,13 +381,13 @@ void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
     outlinedStar(48 + i * 36, 118, 15, on ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   }
   drawSprite(reason, 152);
-  char buf[16];
-  snprintf(buf, sizeof buf, "%d s", (int)t);
+  char buf[24];
+  snprintf(buf, sizeof buf, "%d  %d s", coinCount, (int)t);
+  int w = 18 + (int)strlen(buf) * 12, x = 120 - w / 2;
+  drawCoin(x + 7, 175, 6, 1);
   gfx->setTextSize(2);
   gfx->setTextColor(C(0xffe066));
-  int16_t bx, by; uint16_t bw, bh;
-  gfx->getTextBounds(buf, 0, 0, &bx, &by, &bw, &bh);
-  gfx->setCursor(120 - bw / 2, 168);
+  gfx->setCursor(x + 18, 168);
   gfx->print(buf);
   if (tm > 0.6f) drawSprite(SPR_RETRY, 198);
 }
