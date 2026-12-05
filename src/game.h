@@ -23,6 +23,7 @@ float px, scroll, t, spawnIn, flash, invuln, warn;
 float coinIn, coinPop;   // time to the next coin row; short pop after a pickup
 int lane, stars, coinCount;
 int endChoice = 0;       // end screen: 0 = retry, 1 = back to the menu
+int pauseChoice = 0;     // pause menu: 0 = resume, 1 = restart, 2 = exit to the menu
 bool firstPolice;      // the early police car has come
 float firstPoliceAt;   // when it comes this run (random)
 
@@ -363,13 +364,19 @@ void render(uint32_t ms) {
   drawHud();
 }
 
-// Dark band with PAUSED, drawn over the frozen game.
+// Pause menu over the frozen game: turn to choose, press to confirm.
 void drawPaused() {
-  gfx->fillRect(0, 92, 240, 58, C(0x0a0014));
-  gfx->writeFastHLine(0, 92, 240, C(0xff3ea5));
-  gfx->writeFastHLine(0, 149, 240, C(0xff3ea5));
-  drawSprite(SPR_PAUSED, 112);
-  drawSprite(SPR_RESUME, 138);
+  const uint16_t pink = C(0xff3ea5);
+  gfx->fillRect(0, 50, 240, 140, C(0x0a0014));
+  gfx->writeFastHLine(0, 50, 240, pink);
+  gfx->writeFastHLine(0, 189, 240, pink);
+  drawSprite(SPR_PAUSED, 76);
+  const Sprite *items[3] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_RESTART, &SPR_PAUSE_EXIT};
+  for (int i = 0; i < 3; i++) {
+    int y = 112 + i * 26;
+    if (i == pauseChoice) gfx->fillRoundRect(70, y - 11, 100, 22, 11, pink);
+    drawSprite(*items[i], y);
+  }
 }
 
 // Whole screen edge flashing red/blue, drawn over the frozen game.

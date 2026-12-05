@@ -9,7 +9,7 @@ A fan-made, non-commercial project. It is not affiliated with any game series.
 - **Intro:** sunset, a moving grid and palm trees, then *press to start*.
 - **Menu:** turn the knob to choose *Play*, *How to play* or *Settings* and press to confirm. Settings have no options yet.
 - **Mode:** after *Play*, swipe between the 3D and the 2D view and press to start. The game remembers your choice.
-- **Game:** turn the knob to change lanes and collect the gold coins. Hitting a car gives you a wanted star. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause.
+- **Game:** turn the knob to change lanes and collect the gold coins. Hitting a car gives you a wanted star. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause, then choose *Resume*, *Restart* or *Exit*.
 - **End:** caught by the police, or *wanted* after 5 stars. The screen shows your stars, your coins and how long you lasted. Turn to choose *Retry* or *Menu*.
 
 Traffic and police get faster over time, and the more stars you have, the more often police show up.

@@ -11,6 +11,7 @@
                Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
                hitting the police = caught. Police come from behind.
+               Press to pause: resume, restart or exit to the menu.
      end    -> caught by police, or wanted after 5 stars.
                Turn to choose Retry or Menu, press to confirm.
 
@@ -174,8 +175,20 @@ void loop() {
       if (modeT > LOADING_SECONDS) setMode(Mode::Play);
       break;
     case Mode::Play:
-      if (press) paused = !paused;
-      if (paused) { drawGame(ms); game::drawPaused(); break; }
+      if (paused) {   // pause menu: resume, restart or exit
+        game::pauseChoice = constrain(game::pauseChoice + clicks, 0, 2);
+        if (press && game::pauseChoice == 2) { menu::reset(); setMode(Mode::Menu); break; }
+        if (press && game::pauseChoice == 1) setMode(Mode::Play);   // new run, same view
+        else if (press) paused = false;
+        if (paused) { drawGame(ms); game::drawPaused(); break; }
+        clicks = 0;   // the turn that picked the option must not steer
+      } else if (press) {
+        paused = true;
+        game::pauseChoice = 0;
+        drawGame(ms);
+        game::drawPaused();
+        break;
+      }
       switch (game::update(dt, clicks)) {
         case game::CAUGHT: setMode(Mode::Caught); break;
         case game::WANTED: setMode(Mode::Siren); break;
