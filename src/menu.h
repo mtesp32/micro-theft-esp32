@@ -36,18 +36,18 @@ Choice update(float dt, int clicks, bool press) {
 
 void render(float dt) {
   intro::renderScene(dt);
-  const uint16_t panel = C(0x0a0014), pink = C(0xff3ea5);
-  gfx->fillCircle(120, 120, 92, panel);
-  gfx->drawCircle(120, 120, 92, pink);
-  gfx->drawCircle(120, 120, 91, pink);
-
+  // Each item sits in its own pill over the scene: black, or pink when selected.
+  const uint16_t black = C(0x0a0014), pink = C(0xff3ea5);
   const Sprite *items[COUNT] = {&SPR_MENU_PLAY, &SPR_MENU_HOWTO, &SPR_MENU_SETTINGS};
-  const int ys[COUNT] = {88, 120, 152};
+  const int ys[COUNT] = {84, 120, 156};
   for (int i = 0; i < COUNT; i++) {
-    if (i == selected) gfx->fillRoundRect(52, ys[i] - 14, 136, 28, 14, pink);
+    gfx->fillRoundRect(48, ys[i] - 15, 144, 30, 15, i == selected ? pink : black);
     drawSprite(*items[i], ys[i]);
   }
-  if (T < soonUntil) drawSprite(SPR_SOON, 184);
+  if (T < soonUntil) {
+    gfx->fillRoundRect(72, 180, 96, 22, 11, black);
+    drawSprite(SPR_SOON, 191);
+  }
 }
 
 // The rules on one screen; press goes back to the menu.
