@@ -55,6 +55,13 @@
 #define COIN_ROW         3        // coins in a row
 #define COIN_SPACING     36.0f    // px between coins in a row
 
+// ---------- Stars on the road -----------------------------------------------
+// A white star takes one wanted star away, a blue super star takes all of them.
+// They only appear while you have wanted stars.
+#define STAR_GAP_MIN     9.0f     // seconds between road stars, picked at random
+#define STAR_GAP_MAX     16.0f    // between these two
+#define SUPER_STAR_PERCENT 20     // share of road stars that are blue super stars
+
 // ---------- 3D view ---------------------------------------------------------
 #define VIEW_3D_DEFAULT  1        // view on the first start: 1 = chase camera (3D), 0 = top-down (2D)
 #define SPEED_3D         2.0f     // the 3D road is this much faster and longer than the 2D one

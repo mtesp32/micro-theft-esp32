@@ -55,13 +55,14 @@ void renderHowTo() {
   gfx->fillScreen(C(0x14002e));
   drawSprite(SPR_MENU_HOWTO, 50);
   gfx->drawFastHLine(70, 68, 100, C(0xff3ea5));
-  drawSprite(SPR_HOW1, 84);
-  drawSprite(SPR_HOW2, 102);
-  drawSprite(SPR_HOW_COINS, 124);
-  drawSprite(SPR_HOW3, 146);
-  drawSprite(SPR_HOW4, 164);
-  drawSprite(SPR_HOW5, 182);
-  drawSprite(SPR_BACK, 208);
+  drawSprite(SPR_HOW1, 82);
+  drawSprite(SPR_HOW2, 98);
+  drawSprite(SPR_HOW_COINS, 118);
+  drawSprite(SPR_HOW_STARS, 134);
+  drawSprite(SPR_HOW3, 154);
+  drawSprite(SPR_HOW4, 170);
+  drawSprite(SPR_HOW5, 186);
+  drawSprite(SPR_BACK, 210);
 }
 
 // ---------- Mode picker: one round slide per camera ------------------------

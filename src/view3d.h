@@ -281,8 +281,8 @@ void render(uint32_t ms) {
       case COIN: {
         float r = 6 * WIDE * s;
         int x = (int)(xc + (coins[it.idx].x - 120) * WIDE * s);
-        if (r < 1.2f) gfx->fillRect(x, (int)yb - 2, 2, 2, C(0xffd84a));
-        else drawCoin(x, (int)(yb - r - 3 * s), r, coinSpin(ms, coins[it.idx].x * 0.2f));
+        if (r < 1.2f && coins[it.idx].kind == PICK_COIN) gfx->fillRect(x, (int)yb - 2, 2, 2, C(0xffd84a));
+        else drawPickup(coins[it.idx], x, (int)(yb - r - 3 * s), r, ms);
         break;
       }
       case CAR: {

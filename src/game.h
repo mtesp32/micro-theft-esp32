@@ -9,7 +9,8 @@ namespace game {
 enum Type : uint8_t { CIV, TAXI, POLICE };
 enum Result { RUNNING, CAUGHT, WANTED };
 struct Car { float x, y, v, tx; uint8_t type, col; bool alive; float py = 0; };   // py: y one frame ago
-struct Coin { float x, y; bool alive; };
+enum Pickup : uint8_t { PICK_COIN, PICK_STAR, PICK_SUPER };   // gold coin, white star, blue super star
+struct Coin { float x, y; bool alive; uint8_t kind = PICK_COIN; };
 
 const int MAX_CARS = 12;
 const int MAX_COINS = 12;
@@ -21,6 +22,8 @@ Car cars[MAX_CARS];
 Coin coins[MAX_COINS];
 float px, scroll, t, spawnIn, flash, invuln, warn;
 float coinIn, coinPop;   // time to the next coin row; short pop after a pickup
+float starIn, bonus;     // time to the next road star; short ring after picking one up
+bool bonusSuper;         // that ring is blue (super star) instead of white
 int lane, stars, coinCount;
 int endChoice = 0;       // end screen: 0 = retry, 1 = back to the menu
 int pauseChoice = 0;     // pause menu: 0 = resume, 1 = restart, 2 = exit to the menu
@@ -46,6 +49,8 @@ void reset() {
   for (auto &c : coins) c.alive = false;
   coinIn = 1.5f;
   coinPop = 0;
+  starIn = frand(STAR_GAP_MIN, STAR_GAP_MAX);
+  bonus = 0;
   coinCount = 0;
   lane = 1;
   px = LANES[lane];
@@ -98,6 +103,16 @@ void spawnCoins() {
     for (auto &k : coins) if (!k.alive) { c = &k; break; }
     if (!c) return;
     *c = {LANES[l], spawnY() - i * COIN_SPACING * stretch, true};
+  }
+}
+
+// A star that takes wanted stars away: white removes one, the rarer blue one removes all.
+void spawnRoadStar() {
+  for (auto &k : coins) {
+    if (k.alive) continue;
+    bool super = (int)(esp_random() % 100) < SUPER_STAR_PERCENT;
+    k = {LANES[esp_random() % 3], spawnY(), true, (uint8_t)(super ? PICK_SUPER : PICK_STAR)};
+    return;
   }
 }
 
@@ -157,12 +172,18 @@ Result update(float dt, int clicks) {
     if (warn < 0) spawnPolice();
   }
 
-  // Coins lie on the road. Driving over one picks it up.
+  // Coins and stars lie on the road. Driving over one picks it up.
   coinIn -= dt;
   coinPop -= dt;
   if (coinIn <= 0) {
     coinIn = frand(COIN_GAP_MIN, COIN_GAP_MAX);
     spawnCoins();
+  }
+  starIn -= dt;
+  bonus -= dt;
+  if (starIn <= 0) {
+    starIn = frand(STAR_GAP_MIN, STAR_GAP_MAX);
+    if (stars > 0) spawnRoadStar();   // only useful while you are wanted
   }
   for (auto &c : coins) {
     if (!c.alive) continue;
@@ -170,8 +191,14 @@ Result update(float dt, int clicks) {
     c.y += speed * dt;
     if (fabsf(c.x - px) < 18 && c.y > PLAYER_Y - 22 && prev < PLAYER_Y + 22) {
       c.alive = false;
-      coinCount++;
-      coinPop = 0.2f;
+      if (c.kind == PICK_COIN) {
+        coinCount++;
+        coinPop = 0.2f;
+      } else {
+        bonusSuper = c.kind == PICK_SUPER;
+        stars = bonusSuper ? 0 : max(0, stars - 1);
+        bonus = 0.3f;
+      }
     } else if (c.y > 290) {
       c.alive = false;
     }
@@ -305,6 +332,20 @@ void drawCoin(int x, int y, float r, float spin) {
 }
 float coinSpin(uint32_t ms, float phase) { return fabsf(cosf(ms * 0.006f + phase)); }
 
+// A star lying on the road: white, or blue with a white heart for the super star.
+void drawRoadStar(int x, int y, float r, bool super) {
+  if (r < 2) { gfx->fillRect(x - 1, y - 1, 3, 3, super ? C(0x7fd4ff) : C(0xffffff)); return; }
+  if (!super) { outlinedStar(x, y, r, C(0xffffff), C(0x0a0014)); return; }
+  outlinedStar(x, y, r * 1.2f, C(0x7fd4ff), C(0x1a4fd0));
+  star(x, y, r * 0.55f, C(0xffffff));
+}
+
+// Any pickup in the top-down view or as a flat picture.
+void drawPickup(const Coin &c, int x, int y, float r, uint32_t ms) {
+  if (c.kind == PICK_COIN) drawCoin(x, y, r, coinSpin(ms, c.x * 0.2f));
+  else drawRoadStar(x, y, r * 1.4f, c.kind == PICK_SUPER);
+}
+
 // Wanted stars, coin counter and the red ring after a crash. Shared by every view.
 void drawHud() {
   for (int i = 0; i < MAX_STARS; i++)
@@ -322,6 +363,8 @@ void drawHud() {
   gfx->print(buf);
   if (flash > 0)
     for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, RED);
+  else if (bonus > 0)
+    for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, bonusSuper ? C(0x7fd4ff) : C(0xffffff));
 }
 
 // Flashing red/blue marker at the bottom of the lane the police are coming up in.
@@ -354,7 +397,7 @@ void render(uint32_t ms) {
   }
 
   for (auto &c : coins)
-    if (c.alive) drawCoin((int)c.x, (int)c.y, 6, coinSpin(ms, c.x * 0.2f));
+    if (c.alive) drawPickup(c, (int)c.x, (int)c.y, 6, ms);
   Car *p = police();
   if (p) policeGlow(*p, ms);
   for (auto &c : cars) if (c.alive) drawCar(c, ms);

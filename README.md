@@ -9,7 +9,7 @@ A fan-made, non-commercial project. It is not affiliated with any game series.
 - **Intro:** sunset, a moving grid and palm trees, then *press to start*.
 - **Menu:** turn the knob to choose *Play*, *How to play* or *Settings* and press to confirm. Settings have no options yet.
 - **Mode:** after *Play*, swipe between the 3D and the 2D view and press to start. The game remembers your choice.
-- **Game:** turn the knob to change lanes and collect the gold coins. Hitting a car gives you a wanted star. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause, then choose *Resume*, *Restart* or *Exit*.
+- **Game:** turn the knob to change lanes and collect the gold coins. Hitting a car gives you a wanted star. A white star on the road takes one wanted star away, and the rarer blue star takes all of them. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause, then choose *Resume*, *Restart* or *Exit*.
 - **End:** caught by the police, or *wanted* after 5 stars. The screen shows your stars, your coins and how long you lasted. Turn to choose *Retry* or *Menu*.
 
 Traffic and police get faster over time, and the more stars you have, the more often police show up.
@@ -67,7 +67,7 @@ arduino-cli upload -p /dev/cu.usbmodem1101 .
 
 ## Tuning
 
-Speed, traffic, police, coin and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. If the picture shows noise, lower `SPI_HZ` to `40000000UL`. If steering feels reversed, set `ENC_REVERSE` to `1`. Set `SHOW_FPS` to `1` for a frame counter.
+Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. If the picture shows noise, lower `SPI_HZ` to `40000000UL`. If steering feels reversed, set `ENC_REVERSE` to `1`. Set `SHOW_FPS` to `1` for a frame counter.
 
 ## Logo and text images
 
