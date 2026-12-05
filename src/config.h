@@ -48,6 +48,7 @@
 #define LANE_SLIDE       12.0f    // how fast your car slides to the next lane
 #define MAX_STARS        5        // this many crashes ends the run (wanted)
 #define SIREN_SECONDS    1.4f     // flashing lights before the wanted screen
+#define CAUGHT_SECONDS   1.0f     // the catch stays on screen this long before the caught screen
 
 // ---------- Coins -----------------------------------------------------------
 #define COIN_GAP_MIN     2.0f     // seconds between coin rows, picked at random

@@ -42,6 +42,14 @@ void setView3d(bool on) {
 }
 float spawnY() { return PLAYER_Y - ahead; }
 
+// How close a car must be to count as a hit, in game px. Seen from above, the
+// car bodies (20 x 34) show the truth. From behind, a car looks clear of you
+// long before its full length has passed, so the zone is shorter in that view.
+// Police need a clearer overlap than traffic, because that hit ends the run.
+const float HIT_SIDE = 18, CATCH_SIDE = 13;
+float hitAhead(bool cop) { return view3d ? (cop ? 14 : 16) : (cop ? 26 : 30); }
+float hitBehind(bool cop) { return view3d ? (cop ? 22 : 12) : (cop ? 26 : 30); }
+
 float frand(float a, float b) { return a + (b - a) * (esp_random() % 10000) / 10000.0f; }
 
 void reset() {
@@ -230,13 +238,15 @@ Result update(float dt, int clicks) {
           laneOf(a.tx) == laneOf(b.tx) && a.y < b.y && b.y - a.y < 40)
         a.v = b.v;
 
-  // Collisions: car bodies are 20 x 34 px; lanes are 34 px apart, so only real overlaps count.
-  // The path since the last frame is checked, so a fast car can't jump over the player.
+  // Collisions: only real overlaps count (see hitAhead). The path since the last
+  // frame is checked, so a fast car can't jump over the player.
   flash -= dt;
   invuln -= dt;
   for (auto &c : cars) {
-    if (!c.alive || fabsf(c.x - px) >= 18) continue;
-    if (max(c.y, c.py) <= PLAYER_Y - 30 || min(c.y, c.py) >= PLAYER_Y + 30) continue;
+    if (!c.alive) continue;
+    bool cop = c.type == POLICE;
+    if (fabsf(c.x - px) >= (cop ? CATCH_SIDE : HIT_SIDE)) continue;
+    if (max(c.y, c.py) <= PLAYER_Y - hitAhead(cop) || min(c.y, c.py) >= PLAYER_Y + hitBehind(cop)) continue;
     if (DEBUG_LOG) {
       Serial.printf("%.2f HIT type=%d car x=%.0f y=%.0f tx=%.0f | px=%.0f lane=%d invuln=%.2f\n",
                     t, c.type, c.x, c.y, c.tx, px, lane, invuln);

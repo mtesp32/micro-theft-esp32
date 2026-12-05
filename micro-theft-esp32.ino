@@ -75,6 +75,7 @@ bool takePress() {
 Mode mode = Mode::Intro;
 float modeT = 0;
 bool paused = false;     // press during the game toggles this
+Mode afterSiren = Mode::Wanted;   // end screen that follows the frozen, flashing last frame
 Preferences prefs;       // remembers the chosen view across restarts
 
 void setMode(Mode m) {
@@ -190,8 +191,8 @@ void loop() {
         break;
       }
       switch (game::update(dt, clicks)) {
-        case game::CAUGHT: setMode(Mode::Caught); break;
-        case game::WANTED: setMode(Mode::Siren); break;
+        case game::CAUGHT: afterSiren = Mode::Caught; setMode(Mode::Siren); break;
+        case game::WANTED: afterSiren = Mode::Wanted; setMode(Mode::Siren); break;
         default: break;
       }
       drawGame(ms);
@@ -199,7 +200,8 @@ void loop() {
     case Mode::Siren:
       drawGame(ms);
       game::drawSirenRing(ms);
-      if (modeT > SIREN_SECONDS) setMode(Mode::Wanted);
+      // The last frame stays up, so you can see the hit that ended the run.
+      if (modeT > (afterSiren == Mode::Caught ? CAUGHT_SECONDS : SIREN_SECONDS)) setMode(afterSiren);
       break;
     case Mode::Caught:
     case Mode::Wanted:
