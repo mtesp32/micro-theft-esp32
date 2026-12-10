@@ -2,7 +2,7 @@
 
 Instructions for any AI coding agent working in this repository. Read this file fully before changing anything.
 
-Format: embedded: Arduino sketch for an ESP32-C3 with a round 240×240 GC9A01 display and a KY-040 rotary encoder. Requirements: a fan-made, non-commercial driving game for a demo video; no backend, no accounts, runs offline on the board.
+Format: embedded: Arduino sketch for an ESP32-C3 with a round 240×240 GC9A01 display and a KY-040 rotary encoder. Requirements: a fan-made, non-commercial driving game; no backend, no accounts, runs offline on the board.
 
 ## Commands
 
