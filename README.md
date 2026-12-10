@@ -2,6 +2,8 @@
 
 <h1 align="center">Micro Theft ESP32</h1>
 
+<p align="center"><img src="docs/images/gameplay.gif" alt="The game in the 3D chase view and in the 2D top-down view" width="500"></p>
+
 A tiny driving game for a round 240×240 display, played with one rotary encoder. You see the road from behind the car (3D) or from above (2D).
 
 A fan-made, non-commercial project. It is not affiliated with any game series.
