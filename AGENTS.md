@@ -21,7 +21,7 @@ There are no automated tests. Check changes by compiling and playing on the boar
 ## Architecture
 
 - `micro-theft-esp32.ino`: display setup, encoder input, the screen state machine (`src/mode.h`) and the frame loop. Every frame is drawn into an off-screen canvas and sent to the display once.
-- `src/config.h`: pins and all tuning values. No other file defines pins or gameplay numbers.
+- `src/config.h`: pins and the values someone tunes: speeds, chances, timings and limits. Layout and camera constants, such as lane positions, the horizon and hit zones, stay in the file that uses them.
 - `src/gfxutil.h`: colors and drawing helpers (curves, palms, stars).
 - `src/game.h`: the game rules, plus the top-down (2D) view, the HUD and the end screens. The rules know nothing about the camera except `stretch`, which makes the 3D road faster and longer.
 - `src/view3d.h`: the chase-camera (3D) view. It only draws: it reads the state in `game.h` and never changes it.
@@ -34,7 +34,7 @@ There are no automated tests. Check changes by compiling and playing on the boar
 - Check that a file, function or type exists before using its name. Read the source first.
 - Warn before writing code that breaks the architecture described above.
 - Write American English in code, comments and docs.
-- No fixed values in code. This includes links, contact details and anything personal to the project or its owner. Pins and tuning values go in `src/config.h`.
+- No fixed values in code. This includes links, contact details and anything personal to the project or its owner. Pins and tuning values go in `src/config.h`; layout and camera constants are named at the top of the file that uses them.
 - Keep private context out of commits, comments and docs: no personal information, names, business reasons or third-party brands.
 - Do not push without the maintainer's confirmation.
 
