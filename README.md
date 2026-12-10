@@ -79,6 +79,10 @@ The logo and the text screens are pre-rendered images in `src/sprites.h`. Everyt
 
 This needs Google Chrome (or set `CHROME` to a Chromium binary) and Python 3.
 
+## Contributing
+
+Ideas and bug reports are welcome as issues. For bigger changes, open an issue first.
+
 ## Credits
 
 The game uses these projects. They are installed separately and not included here.
