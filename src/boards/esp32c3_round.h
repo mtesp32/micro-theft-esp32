@@ -7,6 +7,8 @@
 #define SCREEN_W     240
 #define SCREEN_H     240
 #define SCREEN_ROUND 1         // 1 = the corners are cut off
+#define SCREEN_TURNS 0         // the view is picked with the knob
+#define STEERS_BY_TILT 0
 
 // ---------- Display ---------------------------------------------------------
 #define TFT_SCK   7
@@ -72,6 +74,9 @@ bool takePress() {
   last = sw;
   return pressed;
 }
+
+bool update(bool mayTurn) { return false; }   // nothing to read: the knob works by interrupt
+int wantedLane() { return -1; }               // the knob steers by clicks
 
 void show() { canvas->flush(); }
 

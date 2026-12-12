@@ -18,6 +18,14 @@ int w = SCREEN_W, h = SCREEN_H;   // size in px
 int cx = w / 2, cy = h / 2;       // center
 bool isRound = SCREEN_ROUND;      // the corners are cut off
 
+// A board whose screen can be turned calls this with the new size.
+inline void resize(int width, int height) {
+  w = width;
+  h = height;
+  cx = w / 2;
+  cy = h / 2;
+}
+
 // Which layout a screen gets. BIG has 240 px or more in both directions.
 // The two others are smaller: PORTRAIT stands upright, LANDSCAPE lies on its side.
 enum Shape : uint8_t { BIG, PORTRAIT, LANDSCAPE };

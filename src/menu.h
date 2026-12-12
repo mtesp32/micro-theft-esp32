@@ -75,14 +75,15 @@ void render(float dt) {
 // list of lines: x from the middle of the screen, y as a screen row. A narrow
 // screen gets the long line in two parts, a low one gets two columns.
 struct HowLine { const Sprite *text; int16_t x, y; };
+const Sprite &HOW_STEER = STEERS_BY_TILT ? SPR_HOW_TILT : SPR_HOW1;   // the board says how it steers
 const HowLine HOW_BIG[] = {
-  {&SPR_HOW1, 0, 82}, {&SPR_HOW2, 0, 98}, {&SPR_HOW_COINS, 0, 118}, {&SPR_HOW_STARS, 0, 134},
+  {&HOW_STEER, 0, 82}, {&SPR_HOW2, 0, 98}, {&SPR_HOW_COINS, 0, 118}, {&SPR_HOW_STARS, 0, 134},
   {&SPR_HOW3, 0, 154}, {&SPR_HOW4, 0, 170}, {&SPR_HOW5, 0, 186}, {&SPR_BACK, 0, 210}, {nullptr, 0, 0}};
 const HowLine HOW_PORTRAIT[] = {
-  {&SPR_HOW1, 0, 60}, {&SPR_HOW2, 0, 76}, {&SPR_HOW_COINS, 0, 98}, {&SPR_HOW_STARS_A, 0, 114}, {&SPR_HOW_STARS_B, 0, 130},
+  {&HOW_STEER, 0, 60}, {&SPR_HOW2, 0, 76}, {&SPR_HOW_COINS, 0, 98}, {&SPR_HOW_STARS_A, 0, 114}, {&SPR_HOW_STARS_B, 0, 130},
   {&SPR_HOW3, 0, 152}, {&SPR_HOW4, 0, 168}, {&SPR_HOW5, 0, 184}, {&SPR_BACK, 0, 218}, {nullptr, 0, 0}};
 const HowLine HOW_LANDSCAPE[] = {
-  {&SPR_HOW1, -61, 46}, {&SPR_HOW2, -61, 62}, {&SPR_HOW_COINS, -61, 80}, {&SPR_HOW_STARS_A, -61, 96}, {&SPR_HOW_STARS_B, -61, 112},
+  {&HOW_STEER, -61, 46}, {&SPR_HOW2, -61, 62}, {&SPR_HOW_COINS, -61, 80}, {&SPR_HOW_STARS_A, -61, 96}, {&SPR_HOW_STARS_B, -61, 112},
   {&SPR_HOW3, 57, 50}, {&SPR_HOW4, 57, 66}, {&SPR_HOW5, 57, 82}, {&SPR_BACK, 57, 112}, {nullptr, 0, 0}};
 const HowLine *const HOW_LINES[3] = {HOW_BIG, HOW_PORTRAIT, HOW_LANDSCAPE};
 const int16_t HOW_TITLE_Y[3] = {50, 22, 13};   // the line under the title follows 18 rows below
@@ -116,7 +117,8 @@ void renderView(bool is3d, float tm) {
   gfx->fillRoundRect(x, L.panelY, L.panelW, L.panelH, 10, C(0x0a0014));
   gfx->drawRoundRect(x, L.panelY, L.panelW, L.panelH, 10, C(0xff3ea5));
   drawSprite(is3d ? SPR_MODE_3D : SPR_MODE_2D, mid + L.nameY, L.nameX);
-  drawSprite(is3d ? SPR_TURN_2D : SPR_TURN_3D, mid + L.hintY, L.hintX);
+  const Sprite &hint = SCREEN_TURNS ? (is3d ? SPR_ROTATE_2D : SPR_ROTATE_3D) : (is3d ? SPR_TURN_2D : SPR_TURN_3D);
+  drawSprite(hint, mid + L.hintY, L.hintX);
   if ((int)(tm * 2) % 2 == 0) drawSprite(SPR_PRESS_START, screen::h - L.pressUp);
 }
 

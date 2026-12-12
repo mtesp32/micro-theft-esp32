@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/images/gameplay.gif" alt="The game in the 3D chase view and in the 2D top-down view" width="500"></p>
 
-A tiny driving game for a round 240×240 display, played with one rotary encoder. You see the road from behind the car (3D) or from above (2D).
+A tiny driving game for small ESP32 boards. It is built for a round 240×240 display with one rotary encoder, and also for an M5StickC Plus2 that you tilt to steer. You see the road from behind the car (3D) or from above (2D).
 
 A fan-made, non-commercial project. It is not affiliated with any game series.
 
@@ -66,6 +66,23 @@ arduino-cli upload -p /dev/cu.usbmodem1101 .
 ```
 
 `sketch.yaml` sets the board, so no `--fqbn` is needed. Use your own port (`ls /dev/cu.*` on macOS, Device Manager on Windows). If the board won't take an upload, hold **BOOT** while you plug it in.
+
+## M5StickC Plus2
+
+The same game builds for an M5StickC Plus2. It needs no wiring.
+
+- **Menus:** the side button moves up, the power button moves down and the front button confirms.
+- **Game:** turn the stick left or right, like a steering wheel, to change lanes. The front button pauses.
+- **View:** hold the stick upright for the 2D view, or turn it onto its left side for the 3D view. The screen after *Play* shows the view you get. During a run the view stays.
+
+In the Arduino IDE, set the board to **M5StickCPlus2**. With arduino-cli:
+
+```sh
+arduino-cli compile --fqbn esp32:esp32:m5stack_stickc_plus2 .
+arduino-cli upload --fqbn esp32:esp32:m5stack_stickc_plus2 -p /dev/cu.usbserial-0001 .
+```
+
+The board file is chosen from that setting, so no code changes. Its pins and tilt values are in [`src/boards/m5stickc_plus2.h`](src/boards/m5stickc_plus2.h). If the picture is upside down or the tilt is reversed, that file has a switch for each.
 
 ## Tuning
 

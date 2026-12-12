@@ -4,11 +4,20 @@
 //
 //   SCREEN_W, SCREEN_H   size of the screen in px
 //   SCREEN_ROUND         1 when its corners are cut off
+//   SCREEN_TURNS         1 when the board can be held upright or lying, and that picks the view
+//   STEERS_BY_TILT       1 when lanes are changed by tilting the board
 //   gfx                  the frame every screen draws into
 //   board::begin()       start the screen and the input
-//   board::takeClicks()  steps left (-) or right (+) since the last call
+//   board::update(may)   once per frame; true when the screen was turned (only if `may` is set)
+//   board::takeClicks()  steps left (-) or right (+) since the last call; in menus up and down
 //   board::takePress()   true once for every press
+//   board::wantedLane()  lane 0..2 the board asks for directly, or -1 to steer by clicks
 //   board::show()        send the finished frame to the screen
 //
-// For another board, add a file in boards/ and include it here instead.
+// The board is picked from the board the sketch is built for. For another
+// board, add a file in boards/ and a line here.
+#if defined(ARDUINO_M5STACK_STICKC_PLUS2)
+#include "boards/m5stickc_plus2.h"
+#else
 #include "boards/esp32c3_round.h"
+#endif

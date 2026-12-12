@@ -1,12 +1,15 @@
 /* ===========================================================================
    Micro Theft ESP32 - a tiny driving game.
-   ESP32-C3 + GC9A01 (240x240 round display) + KY-040 rotary encoder.
+   Boards (src/boards/): ESP32-C3 + GC9A01 (240x240 round display) + KY-040
+   rotary encoder, or an M5StickC Plus2. The screens below are described for
+   the knob; a board file says what its own input does.
 
      intro  -> press to open the start menu
      menu   -> turn to choose Play, How to play or Settings, press to confirm
                (settings have no options yet)
      view   -> after Play: the empty road in 3D or 2D. Turn to switch,
-               press to start. The choice is remembered.
+               press to start. The choice is remembered. A board that can
+               be held upright or lying picks the view that way instead.
      game   -> seen from behind the car (3D) or from above (2D).
                Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
@@ -92,6 +95,13 @@ void loop() {
   last = now;
   modeT += dt;
 
+  // A board that can be turned may do so in the menus, never during a run:
+  // the view stays the one that was picked.
+  bool mayTurn = mode == Mode::Intro || mode == Mode::Menu || mode == Mode::HowTo || mode == Mode::View;
+  if (board::update(mayTurn)) {
+    intro::layout();
+    view3d::layout();
+  }
   int clicks = board::takeClicks();
   bool press = board::takePress();
   uint32_t ms = millis();
@@ -114,12 +124,17 @@ void loop() {
       if (press) setMode(Mode::Menu);   // keeps the menu selection
       break;
     case Mode::View:
-      if (wrapIndex(clicks, 2)) game::setView3d(!game::view3d);   // two views: every step switches
+      if (SCREEN_TURNS) {   // lying on its side: from behind the car; upright: from above
+        bool lying = screen::shape() == screen::LANDSCAPE;
+        if (lying != game::view3d) game::setView3d(lying);
+      } else if (wrapIndex(clicks, 2)) {
+        game::setView3d(!game::view3d);   // two views: every step switches
+      }
       game::cruise(dt);
       drawGame(ms, false);
       menu::renderView(game::view3d, modeT);
       if (press) {
-        if (game::view3d != prefs.getBool("view3d", VIEW_3D_DEFAULT)) prefs.putBool("view3d", game::view3d);
+        if (!SCREEN_TURNS && game::view3d != prefs.getBool("view3d", VIEW_3D_DEFAULT)) prefs.putBool("view3d", game::view3d);
         setMode(Mode::Loading);
       }
       break;
@@ -142,6 +157,7 @@ void loop() {
         game::drawPaused();
         break;
       }
+      if (int lane = board::wantedLane(); lane >= 0) clicks = lane - game::lane;   // a board that steers by tilt
       switch (game::update(dt, clicks)) {
         case game::CAUGHT: afterSiren = Mode::Caught; setMode(Mode::Siren); break;
         case game::WANTED: afterSiren = Mode::Wanted; setMode(Mode::Siren); break;
