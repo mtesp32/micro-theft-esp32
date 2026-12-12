@@ -77,6 +77,7 @@ bool takePress() {
 
 bool update(bool mayTurn) { return false; }   // nothing to read: the knob works by interrupt
 int wantedLane() { return -1; }               // the knob steers by clicks
+int batteryPercent() { return -1; }           // no battery to measure
 
 void show() { canvas->flush(); }
 

@@ -34,6 +34,12 @@
 #define POWER_HOLD  4           // kept high, or the board switches off when it runs on its battery
 #define BTN_QUIET_MS 120        // a button counts once in this time
 
+// ---------- Battery ---------------------------------------------------------
+#define BAT_PIN      38         // battery voltage, halved by a divider on the board
+#define BAT_EMPTY_MV 3300
+#define BAT_FULL_MV  4150
+#define BAT_EVERY_MS 2000       // measured this often
+
 // ---------- Tilt sensor (MPU6886, I2C) --------------------------------------
 #define IMU_SDA   21
 #define IMU_SCL   22
@@ -140,6 +146,20 @@ bool tapped(Button &b) {
 
 int takeClicks() { return (tapped(btnDown) ? 1 : 0) - (tapped(btnUp) ? 1 : 0); }
 bool takePress() { return tapped(btnConfirm); }
+
+// Battery level in percent, from its voltage. On USB power it reads full.
+int batteryPercent() {
+  static uint32_t last = 0;
+  static int percent = -1;
+  if (percent < 0 || millis() - last >= BAT_EVERY_MS) {
+    last = millis();
+    uint32_t mv = 0;
+    for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(BAT_PIN);
+    mv = mv / 8 * 2;
+    percent = constrain(((int)mv - BAT_EMPTY_MV) * 100 / (BAT_FULL_MV - BAT_EMPTY_MV), 0, 100);
+  }
+  return percent;
+}
 
 void begin() {
   pinMode(POWER_HOLD, OUTPUT);

@@ -117,7 +117,7 @@ void loop() {
         case menu::SHOW_HOW_TO: setMode(Mode::HowTo); break;
         default: break;
       }
-      menu::render(dt);
+      menu::render(dt, board::batteryPercent());
       break;
     case Mode::HowTo:
       menu::renderHowTo();

@@ -51,7 +51,8 @@ const Layout LAYOUTS[3] = {
   {52, -35, 35, 130, 30, &SPR_LOGO_XS, -68, 0, -68, 53},     // LANDSCAPE: logo left of the list
 };
 
-void render(float dt) {
+// `battery` is the level in percent, or -1 on a board that has none to show.
+void render(float dt, int battery) {
   intro::renderScene(dt);
   // Each item sits in its own pill over the scene: black, or pink when selected.
   const uint16_t black = C(0x0a0014), pink = C(0xff3ea5);
@@ -63,6 +64,10 @@ void render(float dt) {
     int y = cy + L.listY + i * L.gap;
     gfx->fillRoundRect(cx + L.listX - L.pillW / 2, y - L.pillH / 2, L.pillW, L.pillH, L.pillH / 2, i == selected ? pink : black);
     drawSprite(*items[i], y, L.listX);
+  }
+  if (battery >= 0) {   // top left corner; a round screen has none, so there it sits at the top
+    if (screen::isRound) batteryIcon(cx - 11, 10, battery);
+    else batteryIcon(5, 5, battery);
   }
   if (T < soonUntil) {
     gfx->fillRoundRect(cx + L.noteX - 48, cy + L.noteY - 11, 96, 22, 11, black);

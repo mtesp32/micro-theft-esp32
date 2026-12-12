@@ -74,6 +74,7 @@ The same game builds for an M5StickC Plus2. It needs no wiring.
 - **Menus:** the side button moves up, the power button moves down and the front button confirms.
 - **Game:** turn the stick left or right, like a steering wheel, to change lanes. The front button pauses.
 - **View:** hold the stick upright for the 2D view, or turn it onto its left side for the 3D view. The screen after *Play* shows the view you get. During a run the view stays.
+- **Battery:** the start menu shows the battery level.
 
 In the Arduino IDE, set the board to **M5StickCPlus2**. With arduino-cli:
 

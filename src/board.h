@@ -12,6 +12,7 @@
 //   board::takeClicks()  steps left (-) or right (+) since the last call; in menus up and down
 //   board::takePress()   true once for every press
 //   board::wantedLane()  lane 0..2 the board asks for directly, or -1 to steer by clicks
+//   board::batteryPercent()  battery level 0..100, or -1 when the board cannot measure one
 //   board::show()        send the finished frame to the screen
 //
 // The board is picked from the board the sketch is built for. For another

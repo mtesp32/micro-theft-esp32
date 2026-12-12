@@ -164,6 +164,14 @@ inline void edgeHalves(int thick, uint16_t left, uint16_t right) {
   }
 }
 
+// Battery level in percent as a small battery, 22 x 11 px, (x, y) at its top left.
+inline void batteryIcon(int x, int y, int percent) {
+  gfx->fillRoundRect(x, y, 20, 11, 2, C(0xffffff));
+  gfx->fillRect(x + 20, y + 3, 2, 5, C(0xffffff));
+  gfx->fillRect(x + 2, y + 2, 16, 7, C(0x0a0014));
+  gfx->fillRect(x + 3, y + 3, 14 * percent / 100, 5, percent > 20 ? C(0x3ef0ff) : C(0xff2a40));
+}
+
 // Index i brought back into 0..n-1. It goes around at both ends, so a menu
 // continues at the top after its last item.
 inline int wrapIndex(int i, int n) { return ((i % n) + n) % n; }
