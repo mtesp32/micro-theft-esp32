@@ -38,7 +38,7 @@ Traffic and police get faster over time, and the more stars you have, the more o
 | VCC | 3V3 |  |  |  |
 | GND | GND |  |  |  |
 
-If your display has a `BLK` (backlight) pin, connect it to 3V3. You can change the pins in [`src/config.h`](src/config.h).
+If your display has a `BLK` (backlight) pin, connect it to 3V3. You can change the pins in the board file, [`src/boards/esp32c3_round.h`](src/boards/esp32c3_round.h).
 
 ## Build and flash
 
@@ -69,7 +69,9 @@ arduino-cli upload -p /dev/cu.usbmodem1101 .
 
 ## Tuning
 
-Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. If the picture shows noise, lower `SPI_HZ` to `40000000UL`. If steering feels reversed, set `ENC_REVERSE` to `1`. Set `SHOW_FPS` to `1` for a frame counter.
+Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. Set `SHOW_FPS` to `1` for a frame counter.
+
+Two values belong to the board and are in [`src/boards/esp32c3_round.h`](src/boards/esp32c3_round.h): if the picture shows noise, lower `SPI_HZ` to `40000000UL`, and if steering feels reversed, set `ENC_REVERSE` to `1`.
 
 ## Logo and text images
 

@@ -1,19 +1,5 @@
 #pragma once
-// All pins and tuning values live here.
-
-// ---------- Display (GC9A01, 240x240, SPI) ---------------------------------
-#define TFT_SCK   7
-#define TFT_MOSI  6
-#define TFT_CS    8
-#define TFT_DC    4
-#define TFT_RST   3
-#define SPI_HZ    80000000UL   // lower to 40000000UL if the picture shows noise
-
-// ---------- Rotary encoder (KY-040) ----------------------------------------
-#define ENC_CLK   10
-#define ENC_DT    5
-#define ENC_SW    2
-#define ENC_REVERSE 0          // 1 = swap left/right
+// All tuning values live here. Pins are in the board file (see src/board.h).
 
 // ---------- Display extras --------------------------------------------------
 #define SHOW_FPS  0            // 1 = frame counter at the bottom of the screen
