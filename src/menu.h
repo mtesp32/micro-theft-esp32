@@ -46,7 +46,7 @@ struct Layout {
   int16_t noteX, noteY;      // "Coming soon"
 };
 const Layout LAYOUTS[3] = {
-  {0, -36, 36, 144, 30, nullptr, 0, 0, 0, 71},               // BIG
+  {0, 0, 34, 144, 30, &SPR_LOGO_XXS, 0, -57, 0, 99},         // BIG: logo above the list
   {0, 12, 32, 131, 28, &SPR_LOGO_S, 0, -60, 0, 105},         // PORTRAIT: logo above the list
   {52, -35, 35, 130, 30, &SPR_LOGO_XS, -68, 0, -68, 53},     // LANDSCAPE: logo left of the list
 };
