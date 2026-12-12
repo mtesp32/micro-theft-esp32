@@ -8,9 +8,21 @@
 
 namespace view3d {
 
-const int HORIZON = 96;            // screen row of the horizon
-const int BASE = 180;              // screen row of the player's rear wheels
-const float SPAN = BASE - HORIZON;
+// Where the camera puts things on the screen, one entry per screen shape
+// (screen::Shape). A screen lying on its side keeps the proportions of the big one.
+struct Camera {
+  int16_t horizon;   // screen row of the horizon
+  int16_t base;      // screen row of the player's rear wheels
+  int16_t sunR;      // sun radius
+  int16_t sunUp;     // middle of the sun, in rows above the horizon
+  int16_t marker;    // screen row of the siren marker
+};
+const Camera CAMERAS[3] = {
+  {96, 180, 28, 38, 204},   // BIG
+  {96, 180, 28, 38, 204},   // PORTRAIT
+  {54, 101, 22, 24, 121},   // LANDSCAPE
+};
+const int MAX_SUN_R = 28;          // the largest sun radius above
 const float CAM = 68;              // camera distance behind the player, in game px
 const float WIDE = 1.4f;           // screen px per game px across the road, at the player
 const float ROAD_HALF = 57;        // half road width in game px, edge lines included
@@ -22,34 +34,45 @@ const float DASH = 120;            // lane dash plus gap; the dash is a third of
 const float PALM_GAP = 260;        // distance between roadside palms
 const int SKY_TILE = 480;          // the skyline repeats after this many px
 
-const int SUN_R = 28, SUN_Y = 58;
+Camera cam = CAMERAS[0];           // the camera in use, set by layout()
+float span;                        // rows from the horizon down to the player
+int sunY;                          // screen row of the middle of the sun
 
 float rowScale[screen::LONG_SIDE], rowDist[screen::LONG_SIDE], rowX[screen::LONG_SIDE];   // one entry per screen row
-uint16_t skyRow[HORIZON];
-uint16_t sunRow[SUN_R * 2 + 1];
-uint8_t sunHalf[SUN_R * 2 + 1];
+uint16_t skyRow[screen::LONG_SIDE];   // used down to the horizon
+uint16_t sunRow[MAX_SUN_R * 2 + 1];
+uint8_t sunHalf[MAX_SUN_R * 2 + 1];
 const int BUILDINGS = 40;
 uint8_t bldW[BUILDINGS], bldH[BUILDINGS];
 int16_t bldX[BUILDINGS];
 
-void init() {
+// Picks the camera for the screen and fills the tables that depend on it.
+// Call it again when the shape of the screen changes.
+void layout() {
+  cam = CAMERAS[screen::shape()];
+  span = cam.base - cam.horizon;
+  sunY = cam.horizon - cam.sunUp;
   static const Stop sky[] = {{0, 0x2b0057}, {0.6f, 0xff3ea5}, {1, 0xff9a3e}};
-  for (int y = 0; y < HORIZON; y++) skyRow[y] = C(gradRGB(sky, 3, (float)y / HORIZON));
+  for (int y = 0; y < cam.horizon; y++) skyRow[y] = C(gradRGB(sky, 3, (float)y / cam.horizon));
   for (int y = 0; y < screen::LONG_SIDE; y++) {
-    float s = y > HORIZON ? (y - HORIZON) / SPAN : 0;
+    float s = y > cam.horizon ? (y - cam.horizon) / span : 0;
     rowScale[y] = s;
     rowDist[y] = s > 0 ? CAM * (1 / s - 1) : FAR;
     rowX[y] = screen::cx;
   }
-  for (int i = 0; i <= SUN_R * 2; i++) {
-    int dy = i - SUN_R;
-    sunHalf[i] = (uint8_t)sqrtf((float)(SUN_R * SUN_R - dy * dy));
-    sunRow[i] = mix(0xffe066, 0xff5e9a, i / (2.0f * SUN_R));
+  for (int i = 0; i <= cam.sunR * 2; i++) {
+    int dy = i - cam.sunR;
+    sunHalf[i] = (uint8_t)sqrtf((float)(cam.sunR * cam.sunR - dy * dy));
+    sunRow[i] = mix(0xffe066, 0xff5e9a, i / (2.0f * cam.sunR));
     for (int k = 0; k < 4; k++) {
-      int ys = 4 + k * 6;
+      int ys = (4 + k * 6) * cam.sunR / MAX_SUN_R;   // stripes across the lower half
       if (dy >= ys && dy < ys + 1 + k / 2) sunRow[i] = C(0xff5ea8);
     }
   }
+}
+
+void init() {
+  layout();
   uint32_t seed = 7;   // fixed, so the skyline looks the same on every start
   int x = 0;
   for (int i = 0; i < BUILDINGS; i++) {
@@ -82,26 +105,26 @@ float heading(float D) {
 
 float centerAt(float y) {
   if (y > screen::h - 1) return screen::cx;
-  if (y <= HORIZON) return rowX[HORIZON + 1];
+  if (y <= cam.horizon) return rowX[cam.horizon + 1];
   return rowX[(int)y];
 }
 
 // ---------- sky ------------------------------------------------------------
 void drawSky(float turn) {
-  for (int y = 0; y < HORIZON; y++) gfx->writeFastHLine(0, y, screen::w, skyRow[y]);
+  for (int y = 0; y < cam.horizon; y++) gfx->writeFastHLine(0, y, screen::w, skyRow[y]);
   int cx = screen::cx - (int)(turn * 30);
-  for (int i = 0; i <= SUN_R * 2; i++)
-    gfx->writeFastHLine(cx - sunHalf[i], SUN_Y - SUN_R + i, sunHalf[i] * 2, sunRow[i]);
+  for (int i = 0; i <= cam.sunR * 2; i++)
+    gfx->writeFastHLine(cx - sunHalf[i], sunY - cam.sunR + i, sunHalf[i] * 2, sunRow[i]);
   const uint16_t city = C(0x2a0845), lit = C(0xffd84a);
   int shift = (int)wrap(turn * 120, SKY_TILE);
   for (int i = 0; i < BUILDINGS; i++) {
     for (int rep = 0; rep < 2; rep++) {
       int x = bldX[i] - shift + rep * SKY_TILE;
       if (x >= screen::w || x + bldW[i] <= 0) continue;
-      gfx->fillRect(x, HORIZON - bldH[i], bldW[i], bldH[i], city);
+      gfx->fillRect(x, cam.horizon - bldH[i], bldW[i], bldH[i], city);
       if (bldH[i] > 12) {
-        gfx->fillRect(x + 2, HORIZON - bldH[i] + 3, 2, 2, lit);
-        gfx->fillRect(x + bldW[i] - 4, HORIZON - bldH[i] + 8, 2, 2, lit);
+        gfx->fillRect(x + 2, cam.horizon - bldH[i] + 3, 2, 2, lit);
+        gfx->fillRect(x + bldW[i] - 4, cam.horizon - bldH[i] + 8, 2, 2, lit);
       }
     }
   }
@@ -112,7 +135,7 @@ void drawRoad() {
   float scroll = game::scroll;
   // Where the road centre sits on each row: add up the bend from the player outward.
   float h0 = heading(scroll), X = 0, dPrev = 0;
-  for (int y = BASE; y > HORIZON; y--) {
+  for (int y = cam.base; y > cam.horizon; y--) {
     float d = min(rowDist[y], FAR);
     X += (heading(scroll + (d + dPrev) * 0.5f) - h0) * (d - dPrev);
     dPrev = d;
@@ -124,13 +147,13 @@ void drawRoad() {
   // Positions along the road, kept small and positive so no slow float modulo is needed per row.
   float gridPos = wrap(scroll, GRID * 2) + GRID * 2, dashPos = wrap(scroll, DASH) + DASH;
   long lastCell = 0;
-  for (int y = HORIZON; y < screen::h; y++) {
+  for (int y = cam.horizon; y < screen::h; y++) {
     float s = rowScale[y], d = rowDist[y];
-    int xc = (int)rowX[y], rows = y - HORIZON;
+    int xc = (int)rowX[y], rows = y - cam.horizon;
     long cell = (long)((gridPos + d) * (1 / GRID));
     bool near = rows >= 6;
     gfx->writeFastHLine(0, y, screen::w, near && (cell & 1) ? groundB : groundA);
-    if (near && cell != lastCell && y > HORIZON + 6) gfx->writeFastHLine(0, y, screen::w, line);
+    if (near && cell != lastCell && y > cam.horizon + 6) gfx->writeFastHLine(0, y, screen::w, line);
     lastCell = cell;
     if (rows >= 3) {
       int w = max(1, (int)(s * 1.5f));
@@ -224,7 +247,7 @@ void roadPalm(float x, float yb, float s, int side) {
 
 // Flashing red/blue bar low in the lane the police are coming up in.
 void sirenMarker(float laneX, uint32_t ms) {
-  const int y = 204;
+  const int y = cam.marker;
   int cx = screen::cx + (int)((laneX - game::ROAD_MID) * WIDE * rowScale[y]);
   bool a = game::sirenPhase(ms);
   gfx->fillRoundRect(cx - 15, y, 14, 6, 2, a ? game::RED : C(0x5a1020));
@@ -274,7 +297,7 @@ void render(uint32_t ms, bool hud = true) {
     else if (isCop) s = 1 - it.d * (1.4f / BEHIND);   // squeezed, so police rise into view early
     else if (it.d > -32) s = CAM / (CAM + it.d);
     else continue;                                    // passed and out of sight
-    float yb = HORIZON + SPAN * s, xc = centerAt(yb);
+    float yb = cam.horizon + span * s, xc = centerAt(yb);
     switch (it.kind) {
       case PALM_L: roadPalm(xc - (ROAD_HALF + 28) * WIDE * s, yb, s, -1); break;
       case PALM_R: roadPalm(xc + (ROAD_HALF + 28) * WIDE * s, yb, s, 1); break;
@@ -292,7 +315,7 @@ void render(uint32_t ms, bool hud = true) {
       }
       case PLAYER:
         if (invuln <= 0 || (ms / 80) % 2)
-          rearCar(CIV, 0, true, screen::cx + (int)((px - ROAD_MID) * WIDE), BASE, CAR_K, ms);
+          rearCar(CIV, 0, true, screen::cx + (int)((px - ROAD_MID) * WIDE), cam.base, CAR_K, ms);
         break;
     }
   }

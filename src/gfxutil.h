@@ -17,6 +17,11 @@ const int LONG_SIDE = SCREEN_W > SCREEN_H ? SCREEN_W : SCREEN_H;   // for tables
 int w = SCREEN_W, h = SCREEN_H;   // size in px
 int cx = w / 2, cy = h / 2;       // center
 bool isRound = SCREEN_ROUND;      // the corners are cut off
+
+// Which layout a screen gets. BIG has 240 px or more in both directions.
+// The two others are smaller: PORTRAIT stands upright, LANDSCAPE lies on its side.
+enum Shape : uint8_t { BIG, PORTRAIT, LANDSCAPE };
+inline Shape shape() { return (w >= 240 && h >= 240) ? BIG : (h >= w ? PORTRAIT : LANDSCAPE); }
 }
 
 // 0xRRGGBB -> RGB565
