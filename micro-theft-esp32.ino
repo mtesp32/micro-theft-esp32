@@ -70,7 +70,7 @@ void drawFps() {
   snprintf(buf, sizeof buf, "%d FPS", fps);
   gfx->setTextSize(1);
   gfx->setTextColor(C(0xffffff));
-  gfx->setCursor(120 - (int)strlen(buf) * 3, 226);
+  gfx->setCursor(screen::cx - (int)strlen(buf) * 3, screen::h - 14);
   gfx->print(buf);
 }
 

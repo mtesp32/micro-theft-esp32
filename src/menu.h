@@ -41,11 +41,11 @@ void render(float dt) {
   const Sprite *items[COUNT] = {&SPR_MENU_PLAY, &SPR_MENU_HOWTO, &SPR_MENU_SETTINGS};
   const int ys[COUNT] = {84, 120, 156};
   for (int i = 0; i < COUNT; i++) {
-    gfx->fillRoundRect(48, ys[i] - 15, 144, 30, 15, i == selected ? pink : black);
+    gfx->fillRoundRect(screen::cx - 72, ys[i] - 15, 144, 30, 15, i == selected ? pink : black);
     drawSprite(*items[i], ys[i]);
   }
   if (T < soonUntil) {
-    gfx->fillRoundRect(72, 180, 96, 22, 11, black);
+    gfx->fillRoundRect(screen::cx - 48, 180, 96, 22, 11, black);
     drawSprite(SPR_SOON, 191);
   }
 }
@@ -54,7 +54,7 @@ void render(float dt) {
 void renderHowTo() {
   gfx->fillScreen(C(0x14002e));
   drawSprite(SPR_MENU_HOWTO, 50);
-  gfx->drawFastHLine(70, 68, 100, C(0xff3ea5));
+  gfx->drawFastHLine(screen::cx - 50, 68, 100, C(0xff3ea5));
   drawSprite(SPR_HOW1, 82);
   drawSprite(SPR_HOW2, 98);
   drawSprite(SPR_HOW_COINS, 118);
@@ -125,17 +125,17 @@ void renderModes() {
   const uint16_t bg = C(0x14002e);
   gfx->fillScreen(bg);
   for (int i = 0; i < 2; i++) {
-    int cx = 120 + (int)((i - modePos) * SLIDE_GAP);
+    int cx = screen::cx + (int)((i - modePos) * SLIDE_GAP);
     if (i == 0) iconChase(cx, SLIDE_Y);
     else iconTop(cx, SLIDE_Y);
     gfx->fillArc(cx, SLIDE_Y, SLIDE_R + 26, SLIDE_R, 0, 360, bg);   // trims the picture to a circle
     uint16_t ring = i == modeSel ? C(0xff3ea5) : C(0x7d5fa0);
     gfx->drawCircle(cx, SLIDE_Y, SLIDE_R, ring);
     gfx->drawCircle(cx, SLIDE_Y, SLIDE_R + 1, ring);
-    drawSprite(i == 0 ? SPR_MODE_3D : SPR_MODE_2D, 180, cx - 120);
+    drawSprite(i == 0 ? SPR_MODE_3D : SPR_MODE_2D, 180, cx - screen::cx);
   }
   drawSprite(SPR_MODE_TITLE, 30);   // last, so no slide's trim covers it
-  for (int i = 0; i < 2; i++) gfx->fillCircle(112 + i * 16, 210, 3, i == modeSel ? C(0xff3ea5) : C(0x7d5fa0));
+  for (int i = 0; i < 2; i++) gfx->fillCircle(screen::cx - 8 + i * 16, 210, 3, i == modeSel ? C(0xff3ea5) : C(0x7d5fa0));
 }
 
 }  // namespace menu

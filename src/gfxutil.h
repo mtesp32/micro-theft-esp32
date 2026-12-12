@@ -5,6 +5,20 @@
 
 extern Arduino_GFX *gfx;
 
+#ifndef SCREEN_W
+#error "Include src/board.h first: the board file sets the screen size."
+#endif
+
+// The screen the frame is drawn on, as the board file describes it. Screens
+// center themselves on cx and fill w x h. These are variables, so a board
+// whose screen can be turned can swap them between frames.
+namespace screen {
+const int LONG_SIDE = SCREEN_W > SCREEN_H ? SCREEN_W : SCREEN_H;   // for tables with one entry per row
+int w = SCREEN_W, h = SCREEN_H;   // size in px
+int cx = w / 2, cy = h / 2;       // center
+bool isRound = SCREEN_ROUND;      // the corners are cut off
+}
+
 // 0xRRGGBB -> RGB565
 constexpr uint16_t C(uint32_t h) {
   return ((h >> 8) & 0xF800) | ((h >> 5) & 0x07E0) | ((h >> 3) & 0x001F);
@@ -106,6 +120,35 @@ inline void star(float cx, float cy, float r, uint16_t col) {
 inline void outlinedStar(float cx, float cy, float r, uint16_t col, uint16_t edge) {
   star(cx, cy, r + 2, edge);
   star(cx, cy, r, col);
+}
+
+// A band of thin lines along the edge of the screen: rings on a round screen,
+// a frame on any other.
+inline void edgeGlow(int thick, uint16_t col) {
+  if (screen::isRound) {
+    int r = min(screen::cx, screen::cy);
+    for (int i = 1; i <= thick; i++) gfx->drawCircle(screen::cx, screen::cy, r - i, col);
+  } else {
+    for (int i = 0; i < thick; i++) gfx->drawRect(i, i, screen::w - 2 * i, screen::h - 2 * i, col);
+  }
+}
+
+// A solid band along the edge of the screen, its left and right half in two colors.
+inline void edgeHalves(int thick, uint16_t left, uint16_t right) {
+  if (screen::isRound) {
+    int r = min(screen::cx, screen::cy) - 1, in = r - thick + 1;
+    gfx->fillArc(screen::cx, screen::cy, r, in, 90, 270, left);
+    gfx->fillArc(screen::cx, screen::cy, r, in, 270, 360, right);
+    gfx->fillArc(screen::cx, screen::cy, r, in, 0, 90, right);
+  } else {
+    int side = screen::h - 2 * thick, rest = screen::w - screen::cx;
+    gfx->fillRect(0, 0, screen::cx, thick, left);
+    gfx->fillRect(0, screen::h - thick, screen::cx, thick, left);
+    gfx->fillRect(0, thick, thick, side, left);
+    gfx->fillRect(screen::cx, 0, rest, thick, right);
+    gfx->fillRect(screen::cx, screen::h - thick, rest, thick, right);
+    gfx->fillRect(screen::w - thick, thick, thick, side, right);
+  }
 }
 
 // Index i brought back into 0..n-1. It goes around at both ends, so a menu

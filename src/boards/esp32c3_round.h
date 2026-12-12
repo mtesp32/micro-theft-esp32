@@ -3,6 +3,11 @@
 // rotary encoder. Turning the knob gives the clicks, pushing it the press.
 #include <Arduino_GFX_Library.h>
 
+// ---------- Screen ----------------------------------------------------------
+#define SCREEN_W     240
+#define SCREEN_H     240
+#define SCREEN_ROUND 1         // 1 = the corners are cut off
+
 // ---------- Display ---------------------------------------------------------
 #define TFT_SCK   7
 #define TFT_MOSI  6
@@ -21,7 +26,7 @@ namespace board {
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
 Arduino_GFX *panel = new Arduino_GC9A01(bus, TFT_RST, 0, true);
-Arduino_Canvas *canvas = new Arduino_Canvas(240, 240, panel);   // full frame, sent once per frame
+Arduino_Canvas *canvas = new Arduino_Canvas(SCREEN_W, SCREEN_H, panel);   // full frame, sent once per frame
 
 // Encoder: interrupt-driven, one click per detent.
 DRAM_ATTR static const int8_t QENC[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};

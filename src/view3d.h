@@ -24,7 +24,7 @@ const int SKY_TILE = 480;          // the skyline repeats after this many px
 
 const int SUN_R = 28, SUN_Y = 58;
 
-float rowScale[240], rowDist[240], rowX[240];
+float rowScale[screen::LONG_SIDE], rowDist[screen::LONG_SIDE], rowX[screen::LONG_SIDE];   // one entry per screen row
 uint16_t skyRow[HORIZON];
 uint16_t sunRow[SUN_R * 2 + 1];
 uint8_t sunHalf[SUN_R * 2 + 1];
@@ -35,11 +35,11 @@ int16_t bldX[BUILDINGS];
 void init() {
   static const Stop sky[] = {{0, 0x2b0057}, {0.6f, 0xff3ea5}, {1, 0xff9a3e}};
   for (int y = 0; y < HORIZON; y++) skyRow[y] = C(gradRGB(sky, 3, (float)y / HORIZON));
-  for (int y = 0; y < 240; y++) {
+  for (int y = 0; y < screen::LONG_SIDE; y++) {
     float s = y > HORIZON ? (y - HORIZON) / SPAN : 0;
     rowScale[y] = s;
     rowDist[y] = s > 0 ? CAM * (1 / s - 1) : FAR;
-    rowX[y] = 120;
+    rowX[y] = screen::cx;
   }
   for (int i = 0; i <= SUN_R * 2; i++) {
     int dy = i - SUN_R;
@@ -81,15 +81,15 @@ float heading(float D) {
 }
 
 float centerAt(float y) {
-  if (y > 239) return 120;
+  if (y > screen::h - 1) return screen::cx;
   if (y <= HORIZON) return rowX[HORIZON + 1];
   return rowX[(int)y];
 }
 
 // ---------- sky ------------------------------------------------------------
 void drawSky(float turn) {
-  for (int y = 0; y < HORIZON; y++) gfx->writeFastHLine(0, y, 240, skyRow[y]);
-  int cx = 120 - (int)(turn * 30);
+  for (int y = 0; y < HORIZON; y++) gfx->writeFastHLine(0, y, screen::w, skyRow[y]);
+  int cx = screen::cx - (int)(turn * 30);
   for (int i = 0; i <= SUN_R * 2; i++)
     gfx->writeFastHLine(cx - sunHalf[i], SUN_Y - SUN_R + i, sunHalf[i] * 2, sunRow[i]);
   const uint16_t city = C(0x2a0845), lit = C(0xffd84a);
@@ -97,7 +97,7 @@ void drawSky(float turn) {
   for (int i = 0; i < BUILDINGS; i++) {
     for (int rep = 0; rep < 2; rep++) {
       int x = bldX[i] - shift + rep * SKY_TILE;
-      if (x >= 240 || x + bldW[i] <= 0) continue;
+      if (x >= screen::w || x + bldW[i] <= 0) continue;
       gfx->fillRect(x, HORIZON - bldH[i], bldW[i], bldH[i], city);
       if (bldH[i] > 12) {
         gfx->fillRect(x + 2, HORIZON - bldH[i] + 3, 2, 2, lit);
@@ -116,7 +116,7 @@ void drawRoad() {
     float d = min(rowDist[y], FAR);
     X += (heading(scroll + (d + dPrev) * 0.5f) - h0) * (d - dPrev);
     dPrev = d;
-    rowX[y] = 120 + X * WIDE * rowScale[y];
+    rowX[y] = screen::cx + X * WIDE * rowScale[y];
   }
 
   const uint16_t groundA = C(0x14002e), groundB = C(0x1b0440), line = C(0x8a1f78);
@@ -124,13 +124,13 @@ void drawRoad() {
   // Positions along the road, kept small and positive so no slow float modulo is needed per row.
   float gridPos = wrap(scroll, GRID * 2) + GRID * 2, dashPos = wrap(scroll, DASH) + DASH;
   long lastCell = 0;
-  for (int y = HORIZON; y < 240; y++) {
+  for (int y = HORIZON; y < screen::h; y++) {
     float s = rowScale[y], d = rowDist[y];
     int xc = (int)rowX[y], rows = y - HORIZON;
     long cell = (long)((gridPos + d) * (1 / GRID));
     bool near = rows >= 6;
-    gfx->writeFastHLine(0, y, 240, near && (cell & 1) ? groundB : groundA);
-    if (near && cell != lastCell && y > HORIZON + 6) gfx->writeFastHLine(0, y, 240, line);
+    gfx->writeFastHLine(0, y, screen::w, near && (cell & 1) ? groundB : groundA);
+    if (near && cell != lastCell && y > HORIZON + 6) gfx->writeFastHLine(0, y, screen::w, line);
     lastCell = cell;
     if (rows >= 3) {
       int w = max(1, (int)(s * 1.5f));
@@ -225,7 +225,7 @@ void roadPalm(float x, float yb, float s, int side) {
 // Flashing red/blue bar low in the lane the police are coming up in.
 void sirenMarker(float laneX, uint32_t ms) {
   const int y = 204;
-  int cx = 120 + (int)((laneX - 120) * WIDE * rowScale[y]);
+  int cx = screen::cx + (int)((laneX - game::ROAD_MID) * WIDE * rowScale[y]);
   bool a = game::sirenPhase(ms);
   gfx->fillRoundRect(cx - 15, y, 14, 6, 2, a ? game::RED : C(0x5a1020));
   gfx->fillRoundRect(cx + 1, y, 14, 6, 2, a ? C(0x1a3070) : game::BLUE);
@@ -280,19 +280,19 @@ void render(uint32_t ms) {
       case PALM_R: roadPalm(xc + (ROAD_HALF + 28) * WIDE * s, yb, s, 1); break;
       case COIN: {
         float r = 6 * WIDE * s;
-        int x = (int)(xc + (coins[it.idx].x - 120) * WIDE * s);
+        int x = (int)(xc + (coins[it.idx].x - ROAD_MID) * WIDE * s);
         if (r < 1.2f && coins[it.idx].kind == PICK_COIN) gfx->fillRect(x, (int)yb - 2, 2, 2, C(0xffd84a));
         else drawPickup(coins[it.idx], x, (int)(yb - r - 3 * s), r, ms);
         break;
       }
       case CAR: {
         const Car &c = cars[it.idx];
-        rearCar(c.type, c.col, false, (int)(xc + (c.x - 120) * WIDE * s), (int)yb, s * CAR_K, ms);
+        rearCar(c.type, c.col, false, (int)(xc + (c.x - ROAD_MID) * WIDE * s), (int)yb, s * CAR_K, ms);
         break;
       }
       case PLAYER:
         if (invuln <= 0 || (ms / 80) % 2)
-          rearCar(CIV, 0, true, 120 + (int)((px - 120) * WIDE), BASE, CAR_K, ms);
+          rearCar(CIV, 0, true, screen::cx + (int)((px - ROAD_MID) * WIDE), BASE, CAR_K, ms);
         break;
     }
   }

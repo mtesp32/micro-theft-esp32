@@ -17,6 +17,7 @@ const int MAX_COINS = 12;
 const int PLAYER_Y = 150;   // leaves room below to see police coming
 const int ROAD_L = 66, ROAD_W = 108;
 const float LANES[3] = {86, 120, 154};
+const float ROAD_MID = ROAD_L + ROAD_W / 2.0f;   // the views put this in the middle of the screen
 
 Car cars[MAX_CARS];
 Coin coins[MAX_COINS];
@@ -265,6 +266,10 @@ Result update(float dt, int clicks) {
 // ---------- drawing --------------------------------------------------------
 const uint16_t RED = C(0xff2a40), BLUE = C(0x2a7aff);
 const uint16_t STAR_OFF = C(0x7d5fa0);   // empty wanted star
+const int FLASH_EDGE = 6, SIREN_EDGE = 16;   // width of the bands along the screen edge
+
+// Game px to screen px, across the road, in the top-down view.
+int offX() { return screen::cx - (int)ROAD_MID; }
 
 void lights(int x, int y, int h) {
   gfx->fillRect(x - 8, y - h, 4, 2, C(0xfff6b0));
@@ -280,7 +285,7 @@ bool sirenPhase(uint32_t ms) { return (ms / 150) % 2; }
 
 // Red/blue glow around a police car, drawn under all cars.
 void policeGlow(const Car &c, uint32_t ms) {
-  int x = (int)c.x, y = (int)c.y;
+  int x = (int)c.x + offX(), y = (int)c.y;
   if (sirenPhase(ms)) {
     gfx->fillCircle(x - 4, y, 16, C(0x3a0618));
     gfx->fillCircle(x - 4, y, 10, C(0x8a1030));
@@ -291,7 +296,7 @@ void policeGlow(const Car &c, uint32_t ms) {
 }
 
 void drawCar(const Car &c, uint32_t ms) {
-  int x = (int)c.x, y = (int)c.y;
+  int x = (int)c.x + offX(), y = (int)c.y;
   switch (c.type) {
     case CIV: {
       static const uint32_t cols[3] = {0x7fb3ff, 0xb7a6ff, 0x8fe3c0};
@@ -359,10 +364,10 @@ void drawPickup(const Coin &c, int x, int y, float r, uint32_t ms) {
 // Wanted stars, coin counter and the red ring after a crash. Shared by every view.
 void drawHud() {
   for (int i = 0; i < MAX_STARS; i++)
-    outlinedStar(80 + i * 20, 30, 9, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
+    outlinedStar(screen::cx - 40 + i * 20, 30, 9, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   char buf[8];
   snprintf(buf, sizeof buf, "%d", coinCount);
-  int w = 18 + (int)strlen(buf) * 12, x = 120 - w / 2;
+  int w = 18 + (int)strlen(buf) * 12, x = screen::cx - w / 2;
   drawCoin(x + 7, 53, coinPop > 0 ? 8 : 6, 1);
   gfx->setTextSize(2);
   gfx->setTextColor(C(0x0a0014));
@@ -371,47 +376,49 @@ void drawHud() {
   gfx->setTextColor(C(0xffe066));
   gfx->setCursor(x + 18, 46);
   gfx->print(buf);
-  if (flash > 0)
-    for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, RED);
-  else if (bonus > 0)
-    for (int r = 114; r < 120; r++) gfx->drawCircle(120, 120, r, bonusSuper ? C(0x7fd4ff) : C(0xffffff));
+  if (flash > 0) edgeGlow(FLASH_EDGE, RED);
+  else if (bonus > 0) edgeGlow(FLASH_EDGE, bonusSuper ? C(0x7fd4ff) : C(0xffffff));
 }
 
 // Flashing red/blue marker at the bottom of the lane the police are coming up in.
 void sirenMarker(float x, uint32_t ms) {
-  int cx = (int)x;
+  int cx = (int)x + offX(), y = screen::h - 16;
   bool a = sirenPhase(ms);
-  gfx->fillRoundRect(cx - 13, 224, 12, 6, 2, a ? RED : C(0x5a1020));
-  gfx->fillRoundRect(cx + 1, 224, 12, 6, 2, a ? C(0x1a3070) : BLUE);
+  gfx->fillRoundRect(cx - 13, y, 12, 6, 2, a ? RED : C(0x5a1020));
+  gfx->fillRoundRect(cx + 1, y, 12, 6, 2, a ? C(0x1a3070) : BLUE);
 }
 
 void render(uint32_t ms) {
   gfx->fillScreen(C(0x14002e));
   int s = (int)scroll;
+  const int left = ROAD_L + offX(), right = left + ROAD_W;   // road edges on the screen
   uint16_t grid = C(0x3a1260);
-  for (int k = 0; k < 11; k++) {
-    int y = (k * 24 + s) % 264 - 24;
-    gfx->writeFastHLine(0, y, ROAD_L - 4, grid);
-    gfx->writeFastHLine(ROAD_L + ROAD_W + 4, y, 240 - (ROAD_L + ROAD_W + 4), grid);
+  const int lines = screen::h / 24 + 1;   // ground lines, 24 px apart
+  for (int k = 0; k < lines; k++) {
+    int y = (k * 24 + s) % (lines * 24) - 24;
+    gfx->writeFastHLine(0, y, left - 4, grid);
+    gfx->writeFastHLine(right + 4, y, screen::w - (right + 4), grid);
   }
-  for (int k = 0; k < 4; k++) {
-    topPalm(36, (k * 80 + s) % 320 - 40, C(0x2a0a4a), C(0xff3ea5));
-    topPalm(204, (k * 80 + 40 + s) % 320 - 40, C(0x2a0a4a), C(0xff3ea5));
-  }
-  gfx->fillRect(ROAD_L, 0, ROAD_W, 240, C(0x0a0014));
-  gfx->fillRect(ROAD_L - 2, 0, 3, 240, C(0xff3ea5));
-  gfx->fillRect(ROAD_L + ROAD_W - 1, 0, 3, 240, C(0xff3ea5));
-  for (int y = s % 40 - 40; y < 240; y += 40) {
-    gfx->fillRect(102, y, 2, 20, C(0x3ef0ff));
-    gfx->fillRect(136, y, 2, 20, C(0x3ef0ff));
+  const int palms = screen::h / 80 + 1;   // per side, 80 px apart
+  if (left >= 30)                         // only where their middle is on the screen
+    for (int k = 0; k < palms; k++) {
+      topPalm(left - 30, (k * 80 + s) % (palms * 80) - 40, C(0x2a0a4a), C(0xff3ea5));
+      topPalm(right + 30, (k * 80 + 40 + s) % (palms * 80) - 40, C(0x2a0a4a), C(0xff3ea5));
+    }
+  gfx->fillRect(left, 0, ROAD_W, screen::h, C(0x0a0014));
+  gfx->fillRect(left - 2, 0, 3, screen::h, C(0xff3ea5));
+  gfx->fillRect(right - 1, 0, 3, screen::h, C(0xff3ea5));
+  for (int y = s % 40 - 40; y < screen::h; y += 40) {   // lane dashes at the thirds of the road
+    gfx->fillRect(left + ROAD_W / 3, y, 2, 20, C(0x3ef0ff));
+    gfx->fillRect(right - ROAD_W / 3 - 2, y, 2, 20, C(0x3ef0ff));
   }
 
   for (auto &c : coins)
-    if (c.alive) drawPickup(c, (int)c.x, (int)c.y, 6, ms);
+    if (c.alive) drawPickup(c, (int)c.x + offX(), (int)c.y, 6, ms);
   Car *p = police();
   if (p) policeGlow(*p, ms);
   for (auto &c : cars) if (c.alive) drawCar(c, ms);
-  if (invuln <= 0 || (ms / 80) % 2) drawPlayer((int)px, PLAYER_Y);
+  if (invuln <= 0 || (ms / 80) % 2) drawPlayer((int)px + offX(), PLAYER_Y);
   if (warn >= 0) sirenMarker(LANES[lane], ms);                 // police will take your lane
   else if (p && p->y > 205) sirenMarker(p->x, ms);              // police still below the screen
   drawHud();
@@ -420,14 +427,14 @@ void render(uint32_t ms) {
 // Pause menu over the frozen game: turn to choose, press to confirm.
 void drawPaused() {
   const uint16_t pink = C(0xff3ea5);
-  gfx->fillRect(0, 50, 240, 140, C(0x0a0014));
-  gfx->writeFastHLine(0, 50, 240, pink);
-  gfx->writeFastHLine(0, 189, 240, pink);
+  gfx->fillRect(0, 50, screen::w, 140, C(0x0a0014));
+  gfx->writeFastHLine(0, 50, screen::w, pink);
+  gfx->writeFastHLine(0, 189, screen::w, pink);
   drawSprite(SPR_PAUSED, 76);
   const Sprite *items[3] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_RESTART, &SPR_PAUSE_EXIT};
   for (int i = 0; i < 3; i++) {
     int y = 112 + i * 26;
-    if (i == pauseChoice) gfx->fillRoundRect(70, y - 11, 100, 22, 11, pink);
+    if (i == pauseChoice) gfx->fillRoundRect(screen::cx - 50, y - 11, 100, 22, 11, pink);
     drawSprite(*items[i], y);
   }
 }
@@ -435,17 +442,16 @@ void drawPaused() {
 // Whole screen edge flashing red/blue, drawn over the frozen game.
 void drawSirenRing(uint32_t ms) {
   bool a = sirenPhase(ms);
-  gfx->fillArc(120, 120, 119, 104, 90, 270, a ? RED : BLUE);
-  gfx->fillArc(120, 120, 119, 104, 270, 360, a ? BLUE : RED);
-  gfx->fillArc(120, 120, 119, 104, 0, 90, a ? BLUE : RED);
+  edgeHalves(SIREN_EDGE, a ? RED : BLUE, a ? BLUE : RED);
 }
 
 void renderLoading(float tm) {
   gfx->fillScreen(C(0x0c0018));
   drawSprite(SPR_LOADING, 100);
-  gfx->drawRect(50, 122, 140, 12, C(0xff3ea5));
-  gfx->drawRect(51, 123, 138, 10, C(0xff3ea5));
-  gfx->fillRect(53, 125, (int)(134 * min(1.0f, tm / LOADING_SECONDS)), 6, C(0x3ef0ff));
+  const int x = screen::cx - 70;   // progress bar
+  gfx->drawRect(x, 122, 140, 12, C(0xff3ea5));
+  gfx->drawRect(x + 1, 123, 138, 10, C(0xff3ea5));
+  gfx->fillRect(x + 3, 125, (int)(134 * min(1.0f, tm / LOADING_SECONDS)), 6, C(0x3ef0ff));
   static const Sprite *jokes[3] = {&SPR_JOKE1, &SPR_JOKE2, &SPR_JOKE3};
   drawSprite(*jokes[(int)(tm / 0.75f) % 3], 156);
 }
@@ -456,19 +462,19 @@ void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   drawSprite(title, 74);
   for (int i = 0; i < MAX_STARS; i++) {
     bool on = i < stars && tm > i * 0.12f;
-    outlinedStar(48 + i * 36, 118, 15, on ? C(0xffe066) : STAR_OFF, C(0x0a0014));
+    outlinedStar(screen::cx - 72 + i * 36, 118, 15, on ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   }
   drawSprite(reason, 152);
   char buf[24];
   snprintf(buf, sizeof buf, "%d  %d s", coinCount, (int)t);
-  int w = 18 + (int)strlen(buf) * 12, x = 120 - w / 2;
+  int w = 18 + (int)strlen(buf) * 12, x = screen::cx - w / 2;
   drawCoin(x + 7, 175, 6, 1);
   gfx->setTextSize(2);
   gfx->setTextColor(C(0xffe066));
   gfx->setCursor(x + 18, 168);
   gfx->print(buf);
   if (tm > 0.6f) {   // turn to choose, press to confirm
-    gfx->fillRoundRect(endChoice == 0 ? 53 : 123, 193, 64, 22, 11, C(0xff3ea5));
+    gfx->fillRoundRect(screen::cx + (endChoice == 0 ? -67 : 3), 193, 64, 22, 11, C(0xff3ea5));
     drawSprite(SPR_END_RETRY, 204, -35);
     drawSprite(SPR_END_MENU, 204, 35);
   }

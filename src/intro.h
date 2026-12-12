@@ -30,27 +30,28 @@ void init() {
 
 void reset() { T = 0; }
 
-inline float rowY(float q) { return HORIZON + 74 * q * q; }
-inline float lineX(int i, float y) { return 120 + i * 8 + i * 52 * (y - HORIZON) / 74; }
+inline float ground() { return screen::h - HORIZON; }   // rows below the horizon
+inline float rowY(float q) { return HORIZON + ground() * q * q; }
+inline float lineX(int i, float y) { return screen::cx + i * 8 + i * 52 * (y - HORIZON) / ground(); }
 
 // Sunset, moving grid and palms; shared by the intro and the start menu.
 void renderScene(float dt) {
   T += dt;
-  for (int y = 0; y < HORIZON; y++) gfx->writeFastHLine(0, y, 240, skyRow[y]);
+  for (int y = 0; y < HORIZON; y++) gfx->writeFastHLine(0, y, screen::w, skyRow[y]);
   for (int i = 0; i <= SUN_R * 2; i++) {
     int dy = i - SUN_R, y = SUN_Y + dy;
     if (y >= HORIZON) break;
     int half = (int)sqrtf((float)(SUN_R * SUN_R - dy * dy));
-    gfx->writeFastHLine(120 - half, y, half * 2, sunRow[i]);
+    gfx->writeFastHLine(screen::cx - half, y, half * 2, sunRow[i]);
   }
 
   const uint16_t pink = C(0xff3ea5);
-  gfx->fillRect(0, HORIZON, 240, 240 - HORIZON, C(0x14002e));
-  for (int i = -6; i <= 6; i++) gfx->drawLine(120 + i * 8, HORIZON, lineX(i, 240), 240, pink);
+  gfx->fillRect(0, HORIZON, screen::w, screen::h - HORIZON, C(0x14002e));
+  for (int i = -6; i <= 6; i++) gfx->drawLine(screen::cx + i * 8, HORIZON, lineX(i, screen::h), screen::h, pink);
   float o = fmodf(T * INTRO_SPEED, 1.0f);
   for (int k = 0; k < 6; k++) {
     float y = rowY((k + o) / 5);
-    if (y <= 240) gfx->writeFastHLine(0, (int)y, 240, pink);
+    if (y <= screen::h) gfx->writeFastHLine(0, (int)y, screen::w, pink);
   }
 
   // Four palms: two depths x two sides, far ones first.
