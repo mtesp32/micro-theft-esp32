@@ -1,6 +1,6 @@
 #pragma once
 // Start menu over the moving intro scene, the How to play screen and the mode picker.
-// Turn to choose, press to confirm.
+// Turn to choose, press to confirm. Every list goes around at its ends.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
@@ -24,7 +24,7 @@ void reset() {
 Choice update(float dt, int clicks, bool press) {
   T += dt;
   if (clicks) {
-    selected = constrain(selected + clicks, 0, COUNT - 1);
+    selected = wrapIndex(selected + clicks, COUNT);
     soonUntil = 0;
   }
   if (!press) return NONE;
@@ -77,7 +77,7 @@ void openModes(bool is3d) {
 
 // Returns true when the choice is confirmed.
 bool updateModes(float dt, int clicks, bool press) {
-  if (clicks) modeSel = constrain(modeSel + clicks, 0, 1);
+  if (clicks) modeSel = wrapIndex(modeSel + clicks, 2);
   modePos += (modeSel - modePos) * min(1.0f, dt * 10);
   return press;
 }

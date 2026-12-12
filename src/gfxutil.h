@@ -107,3 +107,7 @@ inline void outlinedStar(float cx, float cy, float r, uint16_t col, uint16_t edg
   star(cx, cy, r + 2, edge);
   star(cx, cy, r, col);
 }
+
+// Index i brought back into 0..n-1. It goes around at both ends, so a menu
+// continues at the top after its last item.
+inline int wrapIndex(int i, int n) { return ((i % n) + n) % n; }

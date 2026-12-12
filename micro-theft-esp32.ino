@@ -177,7 +177,7 @@ void loop() {
       break;
     case Mode::Play:
       if (paused) {   // pause menu: resume, restart or exit
-        game::pauseChoice = constrain(game::pauseChoice + clicks, 0, 2);
+        game::pauseChoice = wrapIndex(game::pauseChoice + clicks, 3);
         if (press && game::pauseChoice == 2) { menu::reset(); setMode(Mode::Menu); break; }
         if (press && game::pauseChoice == 1) setMode(Mode::Play);   // new run, same view
         else if (press) paused = false;
@@ -205,7 +205,7 @@ void loop() {
       break;
     case Mode::Caught:
     case Mode::Wanted:
-      game::endChoice = constrain(game::endChoice + clicks, 0, 1);
+      game::endChoice = wrapIndex(game::endChoice + clicks, 2);
       if (mode == Mode::Caught) game::renderCaught(modeT);
       else game::renderWanted(modeT);
       if (press && modeT > 0.6f) {
