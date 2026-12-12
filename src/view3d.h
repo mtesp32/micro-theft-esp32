@@ -234,7 +234,7 @@ void sirenMarker(float laneX, uint32_t ms) {
 enum Kind : uint8_t { PALM_L, PALM_R, COIN, CAR, PLAYER };
 struct Item { float d; uint8_t kind, idx; };
 
-void render(uint32_t ms) {
+void render(uint32_t ms, bool hud = true) {
   using namespace game;
   float turn = heading(scroll);
   drawSky(turn);
@@ -296,7 +296,7 @@ void render(uint32_t ms) {
         break;
     }
   }
-  drawHud();
+  if (hud) drawHud();
 }
 
 }  // namespace view3d

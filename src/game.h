@@ -72,6 +72,9 @@ void reset() {
   firstPoliceAt = frand(FIRST_POLICE_MIN, FIRST_POLICE_MAX);
 }
 
+// The road moves and nothing else happens: for a screen that shows the empty road.
+void cruise(float dt) { scroll += stretch * ROAD_SPEED_START * dt; }
+
 float roadSpeed() { return stretch * min(ROAD_SPEED_MAX, ROAD_SPEED_START + ROAD_SPEED_RAMP * t); }
 float policeSpeed() { return min(POLICE_SPEED_MAX, POLICE_SPEED_START + POLICE_SPEED_RAMP * t); }
 int laneOf(float x) { return constrain((int)lroundf((x - LANES[0]) / (LANES[1] - LANES[0])), 0, 2); }
@@ -394,7 +397,7 @@ void sirenMarker(float x, uint32_t ms) {
   gfx->fillRoundRect(cx + 1, y, 12, 6, 2, a ? C(0x1a3070) : BLUE);
 }
 
-void render(uint32_t ms) {
+void render(uint32_t ms, bool hud = true) {
   gfx->fillScreen(C(0x14002e));
   int s = (int)scroll;
   const int left = ROAD_L + offX(), right = left + ROAD_W;   // road edges on the screen
@@ -427,7 +430,7 @@ void render(uint32_t ms) {
   if (invuln <= 0 || (ms / 80) % 2) drawPlayer((int)px + offX(), PLAYER_Y);
   if (warn >= 0) sirenMarker(LANES[lane], ms);                 // police will take your lane
   else if (p && p->y > 205) sirenMarker(p->x, ms);              // police still below the screen
-  drawHud();
+  if (hud) drawHud();
 }
 
 // Pause menu over the frozen game: turn to choose, press to confirm.

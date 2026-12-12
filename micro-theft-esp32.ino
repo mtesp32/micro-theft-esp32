@@ -5,8 +5,8 @@
      intro  -> press to open the start menu
      menu   -> turn to choose Play, How to play or Settings, press to confirm
                (settings have no options yet)
-     mode   -> after Play: swipe between 3D and 2D, press to start.
-               The choice is remembered.
+     view   -> after Play: the empty road in 3D or 2D. Turn to switch,
+               press to start. The choice is remembered.
      game   -> seen from behind the car (3D) or from above (2D).
                Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
@@ -45,13 +45,13 @@ void setMode(Mode m) {
   paused = false;
   game::endChoice = 0;
   if (m == Mode::Intro) intro::reset();
-  if (m == Mode::Play) game::reset();
+  if (m == Mode::Play || m == Mode::View) game::reset();   // the view screen shows the empty road
 }
 
-// The running game through the chosen camera: chase view (3D) or top-down (2D).
-void drawGame(uint32_t ms) {
-  if (game::view3d) view3d::render(ms);
-  else game::render(ms);
+// The game through the chosen camera: chase view (3D) or top-down (2D).
+void drawGame(uint32_t ms, bool hud) {
+  if (game::view3d) view3d::render(ms, hud);
+  else game::render(ms, hud);
 }
 
 // ---------- Frame counter ---------------------------------------------------
@@ -103,7 +103,7 @@ void loop() {
       break;
     case Mode::Menu:
       switch (menu::update(dt, clicks, press)) {
-        case menu::START: menu::openModes(game::view3d); setMode(Mode::Modes); break;
+        case menu::START: setMode(Mode::View); break;
         case menu::SHOW_HOW_TO: setMode(Mode::HowTo); break;
         default: break;
       }
@@ -113,16 +113,15 @@ void loop() {
       menu::renderHowTo();
       if (press) setMode(Mode::Menu);   // keeps the menu selection
       break;
-    case Mode::Modes:
-      if (menu::updateModes(dt, clicks, press)) {
-        bool want3d = menu::modeSel == 0;
-        if (want3d != game::view3d) {
-          game::setView3d(want3d);
-          prefs.putBool("view3d", want3d);
-        }
+    case Mode::View:
+      if (wrapIndex(clicks, 2)) game::setView3d(!game::view3d);   // two views: every step switches
+      game::cruise(dt);
+      drawGame(ms, false);
+      menu::renderView(game::view3d, modeT);
+      if (press) {
+        if (game::view3d != prefs.getBool("view3d", VIEW_3D_DEFAULT)) prefs.putBool("view3d", game::view3d);
         setMode(Mode::Loading);
       }
-      menu::renderModes();
       break;
     case Mode::Loading:
       game::renderLoading(modeT);
@@ -134,12 +133,12 @@ void loop() {
         if (press && game::pauseChoice == 2) { menu::reset(); setMode(Mode::Menu); break; }
         if (press && game::pauseChoice == 1) setMode(Mode::Play);   // new run, same view
         else if (press) paused = false;
-        if (paused) { drawGame(ms); game::drawPaused(); break; }
+        if (paused) { drawGame(ms, true); game::drawPaused(); break; }
         clicks = 0;   // the turn that picked the option must not steer
       } else if (press) {
         paused = true;
         game::pauseChoice = 0;
-        drawGame(ms);
+        drawGame(ms, true);
         game::drawPaused();
         break;
       }
@@ -148,10 +147,10 @@ void loop() {
         case game::WANTED: afterSiren = Mode::Wanted; setMode(Mode::Siren); break;
         default: break;
       }
-      drawGame(ms);
+      drawGame(ms, true);
       break;
     case Mode::Siren:
-      drawGame(ms);
+      drawGame(ms, true);
       game::drawSirenRing(ms);
       // The last frame stays up, so you can see the hit that ended the run.
       if (modeT > (afterSiren == Mode::Caught ? CAUGHT_SECONDS : SIREN_SECONDS)) setMode(afterSiren);
