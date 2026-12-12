@@ -361,20 +361,26 @@ void drawPickup(const Coin &c, int x, int y, float r, uint32_t ms) {
   else drawRoadStar(x, y, r * 1.4f, c.kind == PICK_SUPER);
 }
 
-// Wanted stars, coin counter and the red ring after a crash. Shared by every view.
+// Wanted stars on the left, coins on the right, in one row at the top, and the
+// ring after a crash or a pickup. Shared by every view. A round screen is narrow
+// at the top, so there the row sits lower and further in.
+const int HUD_Y = 12, HUD_INSET = 5, HUD_Y_ROUND = 34, HUD_INSET_ROUND = 52;
+const int HUD_STAR_R = 6, HUD_STAR_GAP = 16;
+
 void drawHud() {
+  const int y = screen::isRound ? HUD_Y_ROUND : HUD_Y, inset = screen::isRound ? HUD_INSET_ROUND : HUD_INSET;
   for (int i = 0; i < MAX_STARS; i++)
-    outlinedStar(screen::cx - 40 + i * 20, 30, 9, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
+    outlinedStar(inset + HUD_STAR_R + 1 + i * HUD_STAR_GAP, y, HUD_STAR_R, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   char buf[8];
   snprintf(buf, sizeof buf, "%d", coinCount);
-  int w = 18 + (int)strlen(buf) * 12, x = screen::cx - w / 2;
-  drawCoin(x + 7, 53, coinPop > 0 ? 8 : 6, 1);
+  int x = screen::w - inset - (18 + (int)strlen(buf) * 12);   // the coin and its number end at the inset
+  drawCoin(x + 7, y, coinPop > 0 ? 8 : 6, 1);
   gfx->setTextSize(2);
   gfx->setTextColor(C(0x0a0014));
-  gfx->setCursor(x + 19, 47);
+  gfx->setCursor(x + 19, y - 6);
   gfx->print(buf);
   gfx->setTextColor(C(0xffe066));
-  gfx->setCursor(x + 18, 46);
+  gfx->setCursor(x + 18, y - 7);
   gfx->print(buf);
   if (flash > 0) edgeGlow(FLASH_EDGE, RED);
   else if (bonus > 0) edgeGlow(FLASH_EDGE, bonusSuper ? C(0x7fd4ff) : C(0xffffff));
