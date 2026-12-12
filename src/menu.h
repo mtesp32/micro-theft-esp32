@@ -35,51 +35,89 @@ Choice update(float dt, int clicks, bool press) {
   return NONE;
 }
 
+// Start menu, one entry per screen shape (screen::Shape). All positions are
+// measured from the middle of the screen.
+struct Layout {
+  int16_t listX, listY;      // middle of the first pill
+  int16_t gap;               // from one pill to the next
+  int16_t pillW, pillH;
+  const Sprite *logo;        // small logo beside or above the list, or none
+  int16_t logoX, logoY;
+  int16_t noteX, noteY;      // "Coming soon"
+};
+const Layout LAYOUTS[3] = {
+  {0, -36, 36, 144, 30, nullptr, 0, 0, 0, 71},               // BIG
+  {0, 12, 32, 131, 28, &SPR_LOGO_S, 0, -60, 0, 105},         // PORTRAIT: logo above the list
+  {52, -35, 35, 130, 30, &SPR_LOGO_XS, -68, 0, -68, 53},     // LANDSCAPE: logo left of the list
+};
+
 void render(float dt) {
   intro::renderScene(dt);
   // Each item sits in its own pill over the scene: black, or pink when selected.
   const uint16_t black = C(0x0a0014), pink = C(0xff3ea5);
   const Sprite *items[COUNT] = {&SPR_MENU_PLAY, &SPR_MENU_HOWTO, &SPR_MENU_SETTINGS};
-  const int ys[COUNT] = {84, 120, 156};
+  const Layout &L = LAYOUTS[screen::shape()];
+  const int cx = screen::cx, cy = screen::cy;
+  if (L.logo) drawSprite(*L.logo, cy + L.logoY, L.logoX);
   for (int i = 0; i < COUNT; i++) {
-    gfx->fillRoundRect(screen::cx - 72, ys[i] - 15, 144, 30, 15, i == selected ? pink : black);
-    drawSprite(*items[i], ys[i]);
+    int y = cy + L.listY + i * L.gap;
+    gfx->fillRoundRect(cx + L.listX - L.pillW / 2, y - L.pillH / 2, L.pillW, L.pillH, L.pillH / 2, i == selected ? pink : black);
+    drawSprite(*items[i], y, L.listX);
   }
   if (T < soonUntil) {
-    gfx->fillRoundRect(screen::cx - 48, 180, 96, 22, 11, black);
-    drawSprite(SPR_SOON, 191);
+    gfx->fillRoundRect(cx + L.noteX - 48, cy + L.noteY - 11, 96, 22, 11, black);
+    drawSprite(SPR_SOON, cy + L.noteY, L.noteX);
   }
 }
 
-// The rules on one screen; press goes back to the menu.
+// ---------- How to play -------------------------------------------------------
+// The rules on one screen; press goes back to the menu. Each shape has its own
+// list of lines: x from the middle of the screen, y as a screen row. A narrow
+// screen gets the long line in two parts, a low one gets two columns.
+struct HowLine { const Sprite *text; int16_t x, y; };
+const HowLine HOW_BIG[] = {
+  {&SPR_HOW1, 0, 82}, {&SPR_HOW2, 0, 98}, {&SPR_HOW_COINS, 0, 118}, {&SPR_HOW_STARS, 0, 134},
+  {&SPR_HOW3, 0, 154}, {&SPR_HOW4, 0, 170}, {&SPR_HOW5, 0, 186}, {&SPR_BACK, 0, 210}, {nullptr, 0, 0}};
+const HowLine HOW_PORTRAIT[] = {
+  {&SPR_HOW1, 0, 60}, {&SPR_HOW2, 0, 76}, {&SPR_HOW_COINS, 0, 98}, {&SPR_HOW_STARS_A, 0, 114}, {&SPR_HOW_STARS_B, 0, 130},
+  {&SPR_HOW3, 0, 152}, {&SPR_HOW4, 0, 168}, {&SPR_HOW5, 0, 184}, {&SPR_BACK, 0, 218}, {nullptr, 0, 0}};
+const HowLine HOW_LANDSCAPE[] = {
+  {&SPR_HOW1, -61, 46}, {&SPR_HOW2, -61, 62}, {&SPR_HOW_COINS, -61, 80}, {&SPR_HOW_STARS_A, -61, 96}, {&SPR_HOW_STARS_B, -61, 112},
+  {&SPR_HOW3, 57, 50}, {&SPR_HOW4, 57, 66}, {&SPR_HOW5, 57, 82}, {&SPR_BACK, 57, 112}, {nullptr, 0, 0}};
+const HowLine *const HOW_LINES[3] = {HOW_BIG, HOW_PORTRAIT, HOW_LANDSCAPE};
+const int16_t HOW_TITLE_Y[3] = {50, 22, 13};   // the line under the title follows 18 rows below
+
 void renderHowTo() {
   gfx->fillScreen(C(0x14002e));
-  drawSprite(SPR_MENU_HOWTO, 50);
-  gfx->drawFastHLine(screen::cx - 50, 68, 100, C(0xff3ea5));
-  drawSprite(SPR_HOW1, 82);
-  drawSprite(SPR_HOW2, 98);
-  drawSprite(SPR_HOW_COINS, 118);
-  drawSprite(SPR_HOW_STARS, 134);
-  drawSprite(SPR_HOW3, 154);
-  drawSprite(SPR_HOW4, 170);
-  drawSprite(SPR_HOW5, 186);
-  drawSprite(SPR_BACK, 210);
+  const int titleY = HOW_TITLE_Y[screen::shape()];
+  drawSprite(SPR_MENU_HOWTO, titleY);
+  gfx->drawFastHLine(screen::cx - 50, titleY + 18, 100, C(0xff3ea5));
+  for (const HowLine *l = HOW_LINES[screen::shape()]; l->text; l++) drawSprite(*l->text, l->y, l->x);
 }
 
 // ---------- View screen ------------------------------------------------------
 // After Play the empty road runs in the view the run will use. This draws the
 // small panel over it: the name of the view and how to get the other one.
-const int VIEW_PANEL_Y = 36, VIEW_PANEL_W = 108, VIEW_PANEL_H = 64;   // the panel hangs below the top edge
-const int VIEW_NAME_DY = -8, VIEW_HINT_DY = 18;                       // rows, from the middle of the panel
-const int VIEW_PRESS_UP = 28;                                         // "press to start", above the bottom edge
+struct ViewLayout {
+  int16_t panelY, panelW, panelH;   // the panel hangs below the top edge
+  int16_t nameX, nameY;             // name and hint, from the middle of the panel
+  int16_t hintX, hintY;
+  int16_t pressUp;                  // "press to start", above the bottom edge
+};
+const ViewLayout VIEWS[3] = {
+  {36, 108, 64, 0, -8, 0, 18, 28},     // BIG: a round screen is narrow at the top, so the panel sits lower
+  {16, 108, 64, 0, -8, 0, 18, 16},     // PORTRAIT
+  {5, 152, 36, -46, 1, 22, 1, 11},     // LANDSCAPE: name and hint side by side
+};
 
 void renderView(bool is3d, float tm) {
-  const int mid = VIEW_PANEL_Y + VIEW_PANEL_H / 2;
-  gfx->fillRoundRect(screen::cx - VIEW_PANEL_W / 2, VIEW_PANEL_Y, VIEW_PANEL_W, VIEW_PANEL_H, 10, C(0x0a0014));
-  gfx->drawRoundRect(screen::cx - VIEW_PANEL_W / 2, VIEW_PANEL_Y, VIEW_PANEL_W, VIEW_PANEL_H, 10, C(0xff3ea5));
-  drawSprite(is3d ? SPR_MODE_3D : SPR_MODE_2D, mid + VIEW_NAME_DY);
-  drawSprite(is3d ? SPR_TURN_2D : SPR_TURN_3D, mid + VIEW_HINT_DY);
-  if ((int)(tm * 2) % 2 == 0) drawSprite(SPR_PRESS_START, screen::h - VIEW_PRESS_UP);
+  const ViewLayout &L = VIEWS[screen::shape()];
+  const int x = screen::cx - L.panelW / 2, mid = L.panelY + L.panelH / 2;
+  gfx->fillRoundRect(x, L.panelY, L.panelW, L.panelH, 10, C(0x0a0014));
+  gfx->drawRoundRect(x, L.panelY, L.panelW, L.panelH, 10, C(0xff3ea5));
+  drawSprite(is3d ? SPR_MODE_3D : SPR_MODE_2D, mid + L.nameY, L.nameX);
+  drawSprite(is3d ? SPR_TURN_2D : SPR_TURN_3D, mid + L.hintY, L.hintX);
+  if ((int)(tm * 2) % 2 == 0) drawSprite(SPR_PRESS_START, screen::h - L.pressUp);
 }
 
 }  // namespace menu

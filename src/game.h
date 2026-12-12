@@ -269,7 +269,7 @@ Result update(float dt, int clicks) {
 // ---------- drawing --------------------------------------------------------
 const uint16_t RED = C(0xff2a40), BLUE = C(0x2a7aff);
 const uint16_t STAR_OFF = C(0x7d5fa0);   // empty wanted star
-const int FLASH_EDGE = 6, SIREN_EDGE = 16;   // width of the bands along the screen edge
+const int FLASH_EDGE[3] = {6, 4, 4}, SIREN_EDGE[3] = {16, 10, 10};   // bands along the screen edge, per screen::Shape
 
 // Game px to screen px, across the road, in the top-down view.
 int offX() { return screen::cx - (int)ROAD_MID; }
@@ -385,8 +385,9 @@ void drawHud() {
   gfx->setTextColor(C(0xffe066));
   gfx->setCursor(x + 18, y - 7);
   gfx->print(buf);
-  if (flash > 0) edgeGlow(FLASH_EDGE, RED);
-  else if (bonus > 0) edgeGlow(FLASH_EDGE, bonusSuper ? C(0x7fd4ff) : C(0xffffff));
+  const int edge = FLASH_EDGE[screen::shape()];
+  if (flash > 0) edgeGlow(edge, RED);
+  else if (bonus > 0) edgeGlow(edge, bonusSuper ? C(0x7fd4ff) : C(0xffffff));
 }
 
 // Flashing red/blue marker at the bottom of the lane the police are coming up in.
@@ -433,17 +434,33 @@ void render(uint32_t ms, bool hud = true) {
   if (hud) drawHud();
 }
 
-// Pause menu over the frozen game: turn to choose, press to confirm.
+// Pause menu over the frozen game: turn to choose, press to confirm. A dark
+// band holds the title and the three choices. One entry per screen::Shape, rows
+// measured from the middle of the screen.
+struct PauseLayout {
+  int16_t bandW;             // 0 = across the whole screen
+  int16_t titleY, firstY;    // title, and the first of the three choices
+};
+const PauseLayout PAUSES[3] = {{0, -44, -8}, {0, -44, -8}, {150, -45, -13}};
+const int PAUSE_BAND_H = 140, PAUSE_GAP = 26;
+
 void drawPaused() {
   const uint16_t pink = C(0xff3ea5);
-  gfx->fillRect(0, 50, screen::w, 140, C(0x0a0014));
-  gfx->writeFastHLine(0, 50, screen::w, pink);
-  gfx->writeFastHLine(0, 189, screen::w, pink);
-  drawSprite(SPR_PAUSED, 76);
+  const PauseLayout &L = PAUSES[screen::shape()];
+  const int cx = screen::cx, cy = screen::cy;
+  const int bw = L.bandW ? L.bandW : screen::w, x0 = cx - bw / 2, y0 = cy - PAUSE_BAND_H / 2;
+  gfx->fillRect(x0, y0, bw, PAUSE_BAND_H, C(0x0a0014));
+  gfx->writeFastHLine(x0, y0, bw, pink);                        // pink lines where the band ends on the screen
+  gfx->writeFastHLine(x0, y0 + PAUSE_BAND_H - 1, bw, pink);
+  if (L.bandW) {
+    gfx->fillRect(x0, y0, 1, PAUSE_BAND_H, pink);
+    gfx->fillRect(x0 + bw - 1, y0, 1, PAUSE_BAND_H, pink);
+  }
+  drawSprite(SPR_PAUSED, cy + L.titleY);
   const Sprite *items[3] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_RESTART, &SPR_PAUSE_EXIT};
   for (int i = 0; i < 3; i++) {
-    int y = 112 + i * 26;
-    if (i == pauseChoice) gfx->fillRoundRect(screen::cx - 50, y - 11, 100, 22, 11, pink);
+    int y = cy + L.firstY + i * PAUSE_GAP;
+    if (i == pauseChoice) gfx->fillRoundRect(cx - 50, y - 11, 100, 22, 11, pink);
     drawSprite(*items[i], y);
   }
 }
@@ -451,41 +468,57 @@ void drawPaused() {
 // Whole screen edge flashing red/blue, drawn over the frozen game.
 void drawSirenRing(uint32_t ms) {
   bool a = sirenPhase(ms);
-  edgeHalves(SIREN_EDGE, a ? RED : BLUE, a ? BLUE : RED);
+  edgeHalves(SIREN_EDGE[screen::shape()], a ? RED : BLUE, a ? BLUE : RED);
 }
 
+// Loading: title, progress bar and a joke, around the middle of the screen.
 void renderLoading(float tm) {
   gfx->fillScreen(C(0x0c0018));
-  drawSprite(SPR_LOADING, 100);
-  const int x = screen::cx - 70;   // progress bar
-  gfx->drawRect(x, 122, 140, 12, C(0xff3ea5));
-  gfx->drawRect(x + 1, 123, 138, 10, C(0xff3ea5));
-  gfx->fillRect(x + 3, 125, (int)(134 * min(1.0f, tm / LOADING_SECONDS)), 6, C(0x3ef0ff));
+  const int cy = screen::cy, bw = min(140, screen::w - 16), x = screen::cx - bw / 2;   // progress bar
+  drawSprite(SPR_LOADING, cy - 20);
+  gfx->drawRect(x, cy + 2, bw, 12, C(0xff3ea5));
+  gfx->drawRect(x + 1, cy + 3, bw - 2, 10, C(0xff3ea5));
+  gfx->fillRect(x + 3, cy + 5, (int)((bw - 6) * min(1.0f, tm / LOADING_SECONDS)), 6, C(0x3ef0ff));
   static const Sprite *jokes[3] = {&SPR_JOKE1, &SPR_JOKE2, &SPR_JOKE3};
-  drawSprite(*jokes[(int)(tm / 0.75f) % 3], 156);
+  const Sprite &joke = *jokes[(int)(tm / 0.75f) % 3];
+  if (joke.w <= screen::w) drawSprite(joke, cy + 36);   // left out where it is wider than the screen
 }
 
 // Shared end screen: title, stars, reason, coins and seconds survived, then retry or menu.
+// One entry per screen::Shape, rows measured from the middle of the screen.
+struct EndLayout {
+  int16_t titleY;
+  int16_t starY, starGap, starR;
+  int16_t reasonY, statY, buttonY;
+};
+const EndLayout ENDS[3] = {
+  {-46, -2, 36, 15, 32, 55, 84},    // BIG
+  {-46, -2, 26, 10, 32, 55, 84},    // PORTRAIT: smaller stars
+  {-45, -10, 26, 10, 14, 31, 54},   // LANDSCAPE: rows closer together
+};
+
 void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   gfx->fillScreen(C(0x14002e));
-  drawSprite(title, 74);
+  const EndLayout &L = ENDS[screen::shape()];
+  const int cx = screen::cx, cy = screen::cy;
+  drawSprite(title, cy + L.titleY);
   for (int i = 0; i < MAX_STARS; i++) {
     bool on = i < stars && tm > i * 0.12f;
-    outlinedStar(screen::cx - 72 + i * 36, 118, 15, on ? C(0xffe066) : STAR_OFF, C(0x0a0014));
+    outlinedStar(cx + (i - 2) * L.starGap, cy + L.starY, L.starR, on ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   }
-  drawSprite(reason, 152);
+  drawSprite(reason, cy + L.reasonY);
   char buf[24];
   snprintf(buf, sizeof buf, "%d  %d s", coinCount, (int)t);
-  int w = 18 + (int)strlen(buf) * 12, x = screen::cx - w / 2;
-  drawCoin(x + 7, 175, 6, 1);
+  int w = 18 + (int)strlen(buf) * 12, x = cx - w / 2;
+  drawCoin(x + 7, cy + L.statY, 6, 1);
   gfx->setTextSize(2);
   gfx->setTextColor(C(0xffe066));
-  gfx->setCursor(x + 18, 168);
+  gfx->setCursor(x + 18, cy + L.statY - 7);
   gfx->print(buf);
   if (tm > 0.6f) {   // turn to choose, press to confirm
-    gfx->fillRoundRect(screen::cx + (endChoice == 0 ? -67 : 3), 193, 64, 22, 11, C(0xff3ea5));
-    drawSprite(SPR_END_RETRY, 204, -35);
-    drawSprite(SPR_END_MENU, 204, 35);
+    gfx->fillRoundRect(cx + (endChoice == 0 ? -67 : 3), cy + L.buttonY - 11, 64, 22, 11, C(0xff3ea5));
+    drawSprite(SPR_END_RETRY, cy + L.buttonY, -35);
+    drawSprite(SPR_END_MENU, cy + L.buttonY, 35);
   }
 }
 void renderCaught(float tm) { renderEnd(tm, SPR_WANTED, SPR_CAUGHT); }

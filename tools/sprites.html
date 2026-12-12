@@ -118,8 +118,20 @@ function solidText(name, text, font, fill, bg, stroke, lw) {
   TX(x, text, 120, 50, font, 'center', fill, stroke, lw); emit(name, c, 50, bg);
 }
 
+// The logo, k times its size. Its y is relative to its middle, like the text images.
+function logo(name, k) {
+  const full = canvas(W, W); drawLogo(full.getContext('2d'));
+  if (k === 1) return emit(name, full, W / 2, null);
+  const c = canvas(W, W), x = c.getContext('2d');
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(full, W / 2 * (1 - k), W / 2 * (1 - k), W * k, W * k);
+  emit(name, c, W / 2, null);
+}
+
 function build() {
-  const logo = canvas(W, W); drawLogo(logo.getContext('2d')); emit('SPR_LOGO', logo, 0, null);
+  logo('SPR_LOGO', 1);
+  logo('SPR_LOGO_S', 0.6);     // for small screens
+  logo('SPR_LOGO_XS', 0.5);
   keyedText('SPR_PRESS_START', 'PRESS TO START', IMPACT(17), '#fff', '#0a0014', 5);
   solidText('SPR_LOADING', 'LOADING', IMPACT(24), '#ff3ea5', '#0c0018');
   solidText('SPR_JOKE1', 'Downloading 150 GB... jk, 4 MB', SANS(12), '#ffb8e0', '#0c0018');
@@ -141,6 +153,8 @@ function build() {
   solidText('SPR_HOW2', 'Press to pause', SANS(12), '#ffffff', '#14002e');
   solidText('SPR_HOW_COINS', 'Collect the coins', SANS(12), '#ffd84a', '#14002e');
   solidText('SPR_HOW_STARS', 'Road stars remove wanted stars', SANS(12), '#7fd4ff', '#14002e');
+  solidText('SPR_HOW_STARS_A', 'Road stars remove', SANS(12), '#7fd4ff', '#14002e');   // the same in two lines
+  solidText('SPR_HOW_STARS_B', 'wanted stars', SANS(12), '#7fd4ff', '#14002e');
   solidText('SPR_HOW3', 'Hit a car: +1 star', SANS(12), '#ffffff', '#14002e');
   solidText('SPR_HOW4', '5 stars: wanted', SANS(12), '#ffffff', '#14002e');
   solidText('SPR_HOW5', 'Hit the police: caught', SANS(12), '#ff8aa0', '#14002e');
