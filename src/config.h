@@ -13,12 +13,14 @@
 #define MENU_SOON_SECONDS 1.5f   // how long "Coming soon" shows for settings
 
 // ---------- Game ------------------------------------------------------------
-#define ROAD_SPEED_START 140.0f   // px per second
+#define ROAD_SPEED_START 100.0f   // px per second
 #define ROAD_SPEED_MAX   280.0f
-#define ROAD_SPEED_RAMP  3.0f     // px per second, added every second
-#define SPAWN_START      1.3f     // seconds between cars at the start
+#define ROAD_SPEED_RAMP  4.0f     // px per second, added every second
+#define TRAFFIC_SPEED_MIN 40.0f   // traffic drives at a random speed between these two,
+#define TRAFFIC_SPEED_MAX 68.0f   // so the road speed minus this is how fast you close in
+#define SPAWN_START      1.8f     // seconds between cars at the start
 #define SPAWN_MIN        0.45f
-#define SPAWN_RAMP       0.015f   // seconds removed from the gap every second
+#define SPAWN_RAMP       0.024f   // seconds removed from the gap every second
 #define TAXI_PERCENT     20       // share of taxis in normal traffic
 #define FIRST_POLICE_MIN 1.5f     // first police warning comes at a random second in this range;
 #define FIRST_POLICE_MAX 4.5f     // the car shows up ~1 s later (MAX 0 = off)

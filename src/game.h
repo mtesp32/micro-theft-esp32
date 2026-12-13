@@ -100,7 +100,7 @@ void spawnTraffic() {
   for (int tries = 0; tries < 3; tries++) {
     int l = esp_random() % 3;
     if (!laneClear(l, spawnY(), 70 * stretch, nullptr)) continue;
-    *c = {LANES[l], spawnY(), frand(55, 95) * stretch, LANES[l],
+    *c = {LANES[l], spawnY(), frand(TRAFFIC_SPEED_MIN, TRAFFIC_SPEED_MAX) * stretch, LANES[l],
           (uint8_t)((int)(esp_random() % 100) < TAXI_PERCENT ? TAXI : CIV),
           (uint8_t)(esp_random() % 3), true};
     return;
