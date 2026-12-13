@@ -9,26 +9,27 @@
 namespace view3d {
 
 // Where the camera puts things on the screen, one entry per screen shape
-// (screen::Shape). A screen lying on its side keeps the proportions of the big one.
+// (screen::Shape). How high the camera seems to be is the rows from the horizon
+// down to the player divided by `wide`. A screen lying on its side has few rows,
+// so its road is drawn narrower to look down from about the same height.
 struct Camera {
   int16_t horizon;   // screen row of the horizon
   int16_t base;      // screen row of the player's rear wheels
   int16_t sunR;      // sun radius
   int16_t sunUp;     // middle of the sun, in rows above the horizon
   int16_t marker;    // screen row of the siren marker
+  float wide;        // screen px per game px across the road, at the player
 };
 const Camera CAMERAS[3] = {
-  {96, 180, 28, 38, 204},   // BIG
-  {96, 180, 28, 38, 204},   // PORTRAIT
-  {54, 101, 22, 24, 121},   // LANDSCAPE
+  {96, 180, 28, 38, 204, 1.4f},    // BIG
+  {96, 180, 28, 38, 204, 1.4f},    // PORTRAIT
+  {42, 105, 18, 20, 125, 1.15f},   // LANDSCAPE
 };
 const int MAX_SUN_R = 28;          // the largest sun radius above
 const float CAM = 68;              // camera distance behind the player, in game px
-const float WIDE = 1.4f;           // screen px per game px across the road, at the player
 const float ROAD_HALF = 57;        // half road width in game px, edge lines included
 const float FAR = 1600;            // the bend is followed up to this distance
 const float BEHIND = 105;          // police start this far behind the player
-const float CAR_K = 20 * WIDE / 30;   // car art is drawn 30 units wide for a 20 px car
 const float GRID = 120;            // ground grid spacing along the road
 const float DASH = 120;            // lane dash plus gap; the dash is a third of it
 const float PALM_GAP = 260;        // distance between roadside palms
@@ -36,6 +37,7 @@ const int SKY_TILE = 480;          // the skyline repeats after this many px
 
 Camera cam = CAMERAS[0];           // the camera in use, set by layout()
 float span;                        // rows from the horizon down to the player
+float carK;                        // size of a car at the player: its art is 30 units wide for a 20 px car
 int sunY;                          // screen row of the middle of the sun
 
 float rowScale[screen::LONG_SIDE], rowDist[screen::LONG_SIDE], rowX[screen::LONG_SIDE];   // one entry per screen row
@@ -51,6 +53,7 @@ int16_t bldX[BUILDINGS];
 void layout() {
   cam = CAMERAS[screen::shape()];
   span = cam.base - cam.horizon;
+  carK = 20 * cam.wide / 30;
   sunY = cam.horizon - cam.sunUp;
   static const Stop sky[] = {{0, 0x2b0057}, {0.6f, 0xff3ea5}, {1, 0xff9a3e}};
   for (int y = 0; y < cam.horizon; y++) skyRow[y] = C(gradRGB(sky, 3, (float)y / cam.horizon));
@@ -139,7 +142,7 @@ void drawRoad() {
     float d = min(rowDist[y], FAR);
     X += (heading(scroll + (d + dPrev) * 0.5f) - h0) * (d - dPrev);
     dPrev = d;
-    rowX[y] = screen::cx + X * WIDE * rowScale[y];
+    rowX[y] = screen::cx + X * cam.wide * rowScale[y];
   }
 
   const uint16_t groundA = C(0x14002e), groundB = C(0x1b0440), line = C(0x8a1f78);
@@ -158,22 +161,22 @@ void drawRoad() {
     if (rows >= 3) {
       int w = max(1, (int)(s * 1.5f));
       for (int j = 1; j <= 4; j++) {
-        int off = (int)((ROAD_HALF + j * 46) * WIDE * s);
+        int off = (int)((ROAD_HALF + j * 46) * cam.wide * s);
         gfx->writeFastHLine(xc - off, y, w, line);
         gfx->writeFastHLine(xc + off, y, w, line);
       }
     }
-    int half = (int)(ROAD_HALF * WIDE * s);
+    int half = (int)(ROAD_HALF * cam.wide * s);
     if (half < 1) continue;
     gfx->writeFastHLine(xc - half, y, half * 2, road);
-    int ew = max(1, (int)(3 * WIDE * s));
+    int ew = max(1, (int)(3 * cam.wide * s));
     gfx->writeFastHLine(xc - half, y, ew, edge);
     gfx->writeFastHLine(xc + half - ew, y, ew, edge);
     bool far = s < 0.1f;
     float phase = dashPos + d;
     if (!far) while (phase >= DASH) phase -= DASH;
     if (far || phase < DASH / 3) {
-      int off = (int)(17 * WIDE * s), dw = max(1, (int)(2 * WIDE * s));
+      int off = (int)(17 * cam.wide * s), dw = max(1, (int)(2 * cam.wide * s));
       gfx->writeFastHLine(xc - off - dw / 2, y, dw, far ? dashFar : dash);
       gfx->writeFastHLine(xc + off - dw / 2, y, dw, far ? dashFar : dash);
     }
@@ -248,7 +251,7 @@ void roadPalm(float x, float yb, float s, int side) {
 // Flashing red/blue bar low in the lane the police are coming up in.
 void sirenMarker(float laneX, uint32_t ms) {
   const int y = cam.marker;
-  int cx = screen::cx + (int)((laneX - game::ROAD_MID) * WIDE * rowScale[y]);
+  int cx = screen::cx + (int)((laneX - game::ROAD_MID) * cam.wide * rowScale[y]);
   bool a = game::sirenPhase(ms);
   gfx->fillRoundRect(cx - 15, y, 14, 6, 2, a ? game::RED : C(0x5a1020));
   gfx->fillRoundRect(cx + 1, y, 14, 6, 2, a ? C(0x1a3070) : game::BLUE);
@@ -299,23 +302,23 @@ void render(uint32_t ms, bool hud = true) {
     else continue;                                    // passed and out of sight
     float yb = cam.horizon + span * s, xc = centerAt(yb);
     switch (it.kind) {
-      case PALM_L: roadPalm(xc - (ROAD_HALF + 28) * WIDE * s, yb, s, -1); break;
-      case PALM_R: roadPalm(xc + (ROAD_HALF + 28) * WIDE * s, yb, s, 1); break;
+      case PALM_L: roadPalm(xc - (ROAD_HALF + 28) * cam.wide * s, yb, s, -1); break;
+      case PALM_R: roadPalm(xc + (ROAD_HALF + 28) * cam.wide * s, yb, s, 1); break;
       case COIN: {
-        float r = 6 * WIDE * s;
-        int x = (int)(xc + (coins[it.idx].x - ROAD_MID) * WIDE * s);
+        float r = 6 * cam.wide * s;
+        int x = (int)(xc + (coins[it.idx].x - ROAD_MID) * cam.wide * s);
         if (r < 1.2f && coins[it.idx].kind == PICK_COIN) gfx->fillRect(x, (int)yb - 2, 2, 2, C(0xffd84a));
         else drawPickup(coins[it.idx], x, (int)(yb - r - 3 * s), r, ms);
         break;
       }
       case CAR: {
         const Car &c = cars[it.idx];
-        rearCar(c.type, c.col, false, (int)(xc + (c.x - ROAD_MID) * WIDE * s), (int)yb, s * CAR_K, ms);
+        rearCar(c.type, c.col, false, (int)(xc + (c.x - ROAD_MID) * cam.wide * s), (int)yb, s * carK, ms);
         break;
       }
       case PLAYER:
         if (invuln <= 0 || (ms / 80) % 2)
-          rearCar(CIV, 0, true, screen::cx + (int)((px - ROAD_MID) * WIDE), cam.base, CAR_K, ms);
+          rearCar(CIV, 0, true, screen::cx + (int)((px - ROAD_MID) * cam.wide), cam.base, carK, ms);
         break;
     }
   }
