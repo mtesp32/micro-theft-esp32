@@ -125,8 +125,7 @@ void loop() {
       break;
     case Mode::View:
       if (SCREEN_TURNS) {   // lying on its side: from behind the car; upright: from above
-        bool lying = screen::shape() == screen::LANDSCAPE;
-        if (lying != game::view3d) game::setView3d(lying);
+        if (screen::lying != game::view3d) game::setView3d(screen::lying);
       } else if (wrapIndex(clicks, 2)) {
         game::setView3d(!game::view3d);   // two views: every step switches
       }

@@ -1,22 +1,18 @@
 #pragma once
-// Board: M5StickC Plus2. An ESP32 with a 135x240 ST7789 display, three buttons,
-// a tilt sensor (MPU6886) and a battery.
+// Board: M5StickC Plus2. An ESP32 with a small display, three buttons, a tilt
+// sensor (MPU6886) and a battery.
 //
 //   menus   side button = up, power button = down, front button = confirm
 //   game    tilt left or right to change lanes, front button = pause
 //   view    held upright the road is seen from above (2D), lying on its left
 //           side from behind the car (3D)
-#include <Arduino_GFX_Library.h>
+#include "../displays/st7789_135x240.h"
 #include <Wire.h>
 
-// ---------- Screen ----------------------------------------------------------
-#define SCREEN_W     135        // as the board stands upright
-#define SCREEN_H     240
-#define SCREEN_ROUND 0
 #define SCREEN_TURNS 1          // how the board is held picks the view
 #define STEERS_BY_TILT 1
 
-// ---------- Display (ST7789, SPI) -------------------------------------------
+// ---------- Display pins ----------------------------------------------------
 #define TFT_SCK   13
 #define TFT_MOSI  15
 #define TFT_CS    5
@@ -52,12 +48,12 @@
 #define TURN_UPRIGHT_DEG 30.0f  // turned back under this, as upright
 #define TILT_SMOOTH      0.35f  // share of each new reading, 1 = no smoothing
 
-#include "../gfxutil.h"         // screen::resize, after the screen size above
+#include "../gfxutil.h"         // screen::turn, after the display file above
 
 namespace board {
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
-Arduino_GFX *panel = new Arduino_ST7789(bus, TFT_RST, 0, true, SCREEN_W, SCREEN_H, 52, 40, 53, 40);
+Arduino_GFX *panel = display::create(bus, TFT_RST);
 // Full frame, sent once per frame. For the lying board the canvas turns its
 // drawing, so the frame that goes to the display keeps its shape.
 Arduino_Canvas *canvas = new Arduino_Canvas(SCREEN_W, SCREEN_H, panel);
@@ -88,10 +84,10 @@ bool imuRead(float &x, float &y) {
   return true;
 }
 
-// Turns the drawing to how the board is held and tells the screens their new size.
+// Turns the drawing to how the board is held and tells the screens.
 void applyTurn() {
   canvas->setRotation(lying ? ROTATION_LYING : ROTATION_UPRIGHT);
-  screen::resize(canvas->width(), canvas->height());
+  screen::turn(lying);
 }
 
 // Reads the tilt. Returns true when the board was turned between upright and

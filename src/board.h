@@ -1,9 +1,17 @@
 #pragma once
 // The board the game is built for. A board file holds the pins, sets up the
-// screen and the input, and gives the game the same few things on every board:
+// screen and the input, and names its display. The display has its own file
+// in displays/, so two boards with the same display share it. Together they
+// give the game the same few things on every board.
 //
-//   SCREEN_W, SCREEN_H   size of the screen in px
+// From the display file:
+//   SCREEN_W, SCREEN_H   size of the screen in px, as it stands upright
 //   SCREEN_ROUND         1 when its corners are cut off
+//   SCREEN_SHAPE         the layout the screens use on it (screen::Shape in gfxutil.h),
+//   SCREEN_SHAPE_LYING   and the one for when it is turned onto its side
+//   display::create()    the driver for the display
+//
+// From the board file:
 //   SCREEN_TURNS         1 when the board can be held upright or lying, and that picks the view
 //   STEERS_BY_TILT       1 when lanes are changed by tilting the board
 //   gfx                  the frame every screen draws into
@@ -16,7 +24,8 @@
 //   board::show()        send the finished frame to the screen
 //
 // The board is picked from the board the sketch is built for. For another
-// board, add a file in boards/ and a line here.
+// board, add a file in boards/ and a line here. For another display, add a
+// file in displays/ and include it from the board file.
 #if defined(ARDUINO_M5STACK_STICKC_PLUS2)
 #include "boards/m5stickc_plus2.h"
 #else

@@ -91,6 +91,8 @@ Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](s
 
 Two values belong to the board and are in [`src/boards/esp32c3_round.h`](src/boards/esp32c3_round.h): if the picture shows noise, lower `SPI_HZ` to `40000000UL`, and if steering feels reversed, set `ENC_REVERSE` to `1`.
 
+Each display has its own file in [`src/displays/`](src/displays/) with its driver, its size and the layout the screens use on it. A board file names its display, so a second board with the same display reuses that file.
+
 ## Logo and text images
 
 The logo and the text screens are pre-rendered images in `src/sprites.h`. Everything else is drawn in code each frame. To change the images, edit `tools/sprites.html` and run:

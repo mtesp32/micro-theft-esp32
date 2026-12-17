@@ -6,10 +6,10 @@
 extern Arduino_GFX *gfx;
 
 #ifndef SCREEN_W
-#error "Include src/board.h first: the board file sets the screen size."
+#error "Include src/board.h first: the display file of the board sets the screen size."
 #endif
 
-// The screen the frame is drawn on, as the board file describes it. Screens
+// The screen the frame is drawn on, as the display file describes it. Screens
 // center themselves on cx and fill w x h. These are variables, so a board
 // whose screen can be turned can swap them between frames.
 namespace screen {
@@ -17,19 +17,24 @@ const int LONG_SIDE = SCREEN_W > SCREEN_H ? SCREEN_W : SCREEN_H;   // for tables
 int w = SCREEN_W, h = SCREEN_H;   // size in px
 int cx = w / 2, cy = h / 2;       // center
 bool isRound = SCREEN_ROUND;      // the corners are cut off
+bool lying = false;               // turned onto its side
 
-// A board whose screen can be turned calls this with the new size.
-inline void resize(int width, int height) {
-  w = width;
-  h = height;
+// A board whose screen can be turned calls this when it is turned.
+inline void turn(bool ontoItsSide) {
+  lying = ontoItsSide;
+  w = lying ? SCREEN_H : SCREEN_W;
+  h = lying ? SCREEN_W : SCREEN_H;
   cx = w / 2;
   cy = h / 2;
 }
 
-// Which layout a screen gets. BIG has 240 px or more in both directions.
-// The two others are smaller: PORTRAIT stands upright, LANDSCAPE lies on its side.
+// Which layout a screen gets: every table of positions has one entry per layout.
+// BIG is made for 240 px or more in both directions. The two others are for a
+// smaller screen: PORTRAIT stands upright, LANDSCAPE lies on its side. The
+// display file names the layout for each way the display can be held, so a
+// new display either uses one of these or adds its own.
 enum Shape : uint8_t { BIG, PORTRAIT, LANDSCAPE };
-inline Shape shape() { return (w >= 240 && h >= 240) ? BIG : (h >= w ? PORTRAIT : LANDSCAPE); }
+inline Shape shape() { return lying ? SCREEN_SHAPE_LYING : SCREEN_SHAPE; }
 }
 
 // 0xRRGGBB -> RGB565

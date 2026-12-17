@@ -1,16 +1,12 @@
 #pragma once
-// Board: ESP32-C3 with a round GC9A01 display (240x240, SPI) and a KY-040
-// rotary encoder. Turning the knob gives the clicks, pushing it the press.
-#include <Arduino_GFX_Library.h>
+// Board: ESP32-C3 with a round display and a KY-040 rotary encoder. Turning
+// the knob gives the clicks, pushing it the press.
+#include "../displays/gc9a01_round_240.h"
 
-// ---------- Screen ----------------------------------------------------------
-#define SCREEN_W     240
-#define SCREEN_H     240
-#define SCREEN_ROUND 1         // 1 = the corners are cut off
 #define SCREEN_TURNS 0         // the view is picked with the knob
 #define STEERS_BY_TILT 0
 
-// ---------- Display ---------------------------------------------------------
+// ---------- Display pins ----------------------------------------------------
 #define TFT_SCK   7
 #define TFT_MOSI  6
 #define TFT_CS    8
@@ -27,7 +23,7 @@
 namespace board {
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
-Arduino_GFX *panel = new Arduino_GC9A01(bus, TFT_RST, 0, true);
+Arduino_GFX *panel = display::create(bus, TFT_RST);
 Arduino_Canvas *canvas = new Arduino_Canvas(SCREEN_W, SCREEN_H, panel);   // full frame, sent once per frame
 
 // Encoder: interrupt-driven, one click per detent.
