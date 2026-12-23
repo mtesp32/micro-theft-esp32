@@ -18,7 +18,9 @@
 #define ENC_CLK   10
 #define ENC_DT    5
 #define ENC_SW    2
+#define ENC_STEPS 4            // signal changes per detent
 #define ENC_REVERSE 0          // 1 = swap left/right
+#include "../inputs/knob.h"
 
 namespace board {
 
@@ -26,50 +28,16 @@ Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, G
 Arduino_GFX *panel = display::create(bus, TFT_RST);
 Arduino_Canvas *canvas = new Arduino_Canvas(SCREEN_W, SCREEN_H, panel);   // full frame, sent once per frame
 
-// Encoder: interrupt-driven, one click per detent.
-DRAM_ATTR static const int8_t QENC[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
-volatile int32_t encDelta = 0;
-static volatile uint8_t encState = 0;
-
-void IRAM_ATTR encISR() {
-  static int8_t acc = 0;
-  encState = ((encState << 2) | (digitalRead(ENC_CLK) << 1) | digitalRead(ENC_DT)) & 0x0F;
-  int8_t s = QENC[encState];
-  if (s == 0) return;
-  acc += s;
-  if (acc >= 4) { encDelta++; acc = 0; }
-  if (acc <= -4) { encDelta--; acc = 0; }
-}
-
 void begin() {
   if (!canvas->begin(SPI_HZ)) Serial.println("display init failed");
   canvas->fillScreen(0);
 
-  pinMode(ENC_CLK, INPUT_PULLUP);
-  pinMode(ENC_DT, INPUT_PULLUP);
+  knob::begin();
   pinMode(ENC_SW, INPUT_PULLUP);
-  encState = (digitalRead(ENC_CLK) << 1) | digitalRead(ENC_DT);
-  attachInterrupt(digitalPinToInterrupt(ENC_CLK), encISR, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(ENC_DT), encISR, CHANGE);
 }
 
-int takeClicks() {
-  noInterrupts();
-  int32_t d = encDelta;
-  encDelta = 0;
-  interrupts();
-  return ENC_REVERSE ? -d : d;
-}
-
-bool takePress() {
-  static int last = HIGH;
-  static uint32_t tLast = 0;
-  int sw = digitalRead(ENC_SW);
-  bool pressed = sw == LOW && last == HIGH && millis() - tLast > 200;
-  if (pressed) tLast = millis();
-  last = sw;
-  return pressed;
-}
+int takeClicks() { return knob::takeClicks(); }
+bool takePress() { return knob::takePress(digitalRead(ENC_SW) == LOW); }
 
 bool update(bool mayTurn) { return false; }   // nothing to read: the knob works by interrupt
 int wantedLane() { return -1; }               // the knob steers by clicks
