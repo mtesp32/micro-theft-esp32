@@ -2,7 +2,7 @@
 
 Instructions for any AI coding agent working in this repository. Read this file fully before changing anything.
 
-Format: embedded: Arduino sketch for two boards: an ESP32-C3 with a round 240×240 GC9A01 display and a KY-040 rotary encoder, and an M5StickC Plus2 (135×240 display, three buttons, tilt sensor). Requirements: a fan-made, non-commercial driving game; no backend, no accounts, runs offline on the board.
+Format: embedded: Arduino sketch for three boards: an ESP32-C3 with a round 240×240 GC9A01 display and a KY-040 rotary encoder, an M5StickC Plus2 (135×240 display, three buttons, tilt sensor), and an ESP32-S3 with a round 480×480 ST7701S display inside a knob. Requirements: a fan-made, non-commercial driving game; no backend, no accounts, runs offline on the board.
 
 ## Commands
 
@@ -13,18 +13,19 @@ arduino-cli core install esp32:esp32@3.3.11              # board package, once
 arduino-cli lib install "GFX Library for Arduino@1.6.7"  # display library, once
 arduino-cli compile .                                     # build for the round board
 arduino-cli compile --fqbn esp32:esp32:m5stack_stickc_plus2 .   # build for the stick
+arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc .  # build for the knob display
 arduino-cli upload -p <port> .                            # flash, e.g. /dev/cu.usbmodem1101
 ./tools/make_sprites.sh                                   # regenerate src/sprites.h (needs Chrome and python3)
 ```
 
-There are no automated tests. Check changes by compiling for both boards and playing on the board.
+There are no automated tests. Check changes by compiling for all three boards and playing on the board.
 
 ## Architecture
 
 - `micro-theft-esp32.ino`: the screen state machine (`src/mode.h`) and the frame loop. Every frame is drawn into an off-screen canvas and sent to the display once.
 - `src/board.h`, `src/boards/`: one file per board with its pins and its input. It names its display. Every board gives the game the same things, listed in `board.h`: the canvas `gfx`, clicks (steps left or right), a press and `board::show()`. A board may also ask for a lane directly (tilt) and turn its screen between upright and lying. `board.h` includes the file for the board the sketch is built for.
 - `src/inputs/`: input parts that more than one board has, such as the knob. A board file defines the pins and includes the file.
-- `src/displays/`: one file per display with its driver, its size and shape, and the layout the screens use on it, upright and lying. Two boards with the same display include the same file.
+- `src/displays/`: one file per display with its driver, its size and shape, and the layout the screens use on it, upright and lying. Two boards with the same display include the same file. A display may have more pixels than the game draws: the 480×480 one shows every pixel as 2×2.
 - `src/config.h`: the values someone tunes: speeds, chances, timings and limits. Layout and camera constants, such as lane positions, the horizon and hit zones, stay in the file that uses them.
 - `src/gfxutil.h`: the screen as the display file describes it (`screen::w`, `h`, `cx`, `cy`, `isRound`, `lying`), colors and drawing helpers (curves, palms, stars). Screens center themselves on `screen::cx` and fill `screen::w` by `screen::h`. Where a layout must differ between screens, it is a table with one entry per `screen::Shape` (big, small upright, small on its side), and the drawing code stays the same. The 3D camera, the intro scene, the menus and the end screen have such tables. The display file picks the entry; the size of the screen never does. For a new display, name a layout that fits in its file, or add an entry to each table, instead of writing a second version of a screen.
 - `src/game.h`: the game rules, plus the top-down (2D) view, the HUD and the end screens. The rules know nothing about the camera except `stretch`, which makes the 3D road faster and longer.

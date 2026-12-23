@@ -5,7 +5,7 @@
 // give the game the same few things on every board.
 //
 // From the display file:
-//   SCREEN_W, SCREEN_H   size of the screen in px, as it stands upright
+//   SCREEN_W, SCREEN_H   size the game draws in px, as the screen stands upright
 //   SCREEN_ROUND         1 when its corners are cut off
 //   SCREEN_SHAPE         the layout the screens use on it (screen::Shape in gfxutil.h),
 //   SCREEN_SHAPE_LYING   and the one for when it is turned onto its side
@@ -28,6 +28,8 @@
 // file in displays/ and include it from the board file.
 #if defined(ARDUINO_M5STACK_STICKC_PLUS2)
 #include "boards/m5stickc_plus2.h"
+#elif defined(ARDUINO_ESP32S3_DEV)
+#include "boards/esp32s3_round_knob.h"
 #else
 #include "boards/esp32c3_round.h"
 #endif

@@ -1,8 +1,9 @@
 /* ===========================================================================
    Micro Theft ESP32 - a tiny driving game.
    Boards (src/boards/): ESP32-C3 + GC9A01 (240x240 round display) + KY-040
-   rotary encoder, or an M5StickC Plus2. The screens below are described for
-   the knob; a board file says what its own input does.
+   rotary encoder, an M5StickC Plus2, or an ESP32-S3 with a round 480x480
+   display inside a knob. The screens below are described for the knob; a
+   board file says what its own input does.
 
      intro  -> press to open the start menu
      menu   -> turn to choose Play, How to play or Settings, press to confirm

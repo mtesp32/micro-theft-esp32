@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/images/gameplay.gif" alt="The game in the 3D chase view and in the 2D top-down view" width="500"></p>
 
-A tiny driving game for small ESP32 boards. It is built for a round 240×240 display with one rotary encoder, and also for an M5StickC Plus2 that you tilt to steer. You see the road from behind the car (3D) or from above (2D).
+A tiny driving game for small ESP32 boards. It is built for a round 240×240 display with one rotary encoder, and also for an M5StickC Plus2 that you tilt to steer and for a round 2.1" display inside a knob. You see the road from behind the car (3D) or from above (2D).
 
 A fan-made, non-commercial project. It is not affiliated with any game series.
 
@@ -84,6 +84,22 @@ arduino-cli upload --fqbn esp32:esp32:m5stack_stickc_plus2 -p /dev/cu.usbserial-
 ```
 
 The board file is chosen from that setting, so no code changes. Its pins and tilt values are in [`src/boards/m5stickc_plus2.h`](src/boards/m5stickc_plus2.h). If the picture is upside down or the tilt is reversed, that file has a switch for each.
+
+## Round 2.1" knob display
+
+The same game builds for an ESP32-S3 board with a round 2.1" display (480×480, ST7701S) inside a ring that turns and presses. It needs no wiring.
+
+- **Menus and game:** turn the ring and push the display, like the knob of the round board.
+- **Picture:** the game draws 240×240 pixels and shows each one as 2×2.
+
+In the Arduino IDE, set the board to **ESP32S3 Dev Module** and *USB CDC On Boot* to **Enabled**. With arduino-cli:
+
+```sh
+arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc .
+arduino-cli upload --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc -p /dev/cu.usbmodem1101 .
+```
+
+Boards of this kind differ in their pins. Compare yours with [`src/boards/esp32s3_round_knob.h`](src/boards/esp32s3_round_knob.h) before you flash. If steering feels reversed, that file has a switch for it.
 
 ## Tuning
 
