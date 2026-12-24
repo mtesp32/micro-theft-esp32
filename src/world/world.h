@@ -13,6 +13,7 @@ void reset() {          // a new game
   startSky();
   placeRoadside();
   placeCar();
+  placeTraffic();
 }
 
 void init() {           // once, after the start
@@ -30,6 +31,7 @@ void update(float dt, int clicks = 0) {
   else drivePlayer(dt, clicks);
   me.x += cosf(me.h) * me.v * dt;
   me.y += sinf(me.h) * me.v * dt;
+  moveBodies(dt);
   moveFallen(dt);
   bumps();
   moveCamera(dt);

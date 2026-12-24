@@ -1,6 +1,7 @@
 #pragma once
 // Everything that stands or moves in the scene, drawn from far to near.
 #include "shapes.h"
+#include "traffic.h"
 
 namespace world {
 
@@ -40,8 +41,21 @@ void addRoadside() {   // what stands and lies around a point ahead of the camer
     for (int k = 0; k < 2; k++) {   // both sides of the street
       const Roadside r = roadside(cx, cy, k);
       if (r.post) addThing(r.postX, r.postY, r.lamp ? T_LAMP : T_PALM);
+      if (r.car) addThing(r.carX, r.carY, T_CAR, r.paint, r.c * 16384, r.s * 16384);
     }
   }
+}
+
+// A car that is not the player's. Far away it is a colored box.
+void drawOther(const Thing &t, int32_t k, int sx, int base, int z8) {
+  const Body *b = t.kind == T_BODY ? &bodies[t.idx] : nullptr;
+  const Paint &paint = PAINTS[b ? b->paint : t.idx];
+  if (k >= 8500) {
+    drawCar(t.wx, t.wy, t.c, t.s, paint, {b && b->mode == DRIVES && b->brake});
+    return;
+  }
+  const int half = max<int>(1, k * 18 >> 16), top = base - (k * 26 >> 16) - 1;
+  rect(sx - half, top, sx + half + 1, base, paint.body, z8);
 }
 
 HOT void drawThing(const Thing &t) {
@@ -55,13 +69,17 @@ HOT void drawThing(const Thing &t) {
     case T_PALM: drawPalm(sx, base, k, z8, t.z > 8192 ? C_PALMF : C_PALM); break;
     case T_LAMP: drawLamp(sx, base, k, z8); break;
     case T_ME: drawCar(t.wx, t.wy, t.c, t.s, PAINTS[0], {braking}); break;
-    default: break;
+    default: drawOther(t, k, sx, base, z8);
   }
 }
 
 void drawThings() {
   thingCount = 0;
   addRoadside();
+  for (int i = 0; i < BODIES; i++) {
+    const Body &b = bodies[i];
+    if (b.mode) addThing((int32_t)(b.x * 4096), (int32_t)(b.y * 4096), T_BODY, i, (int)(b.c * 16384), (int)(b.s * 16384));
+  }
   for (int i = 0; i < FALLEN; i++) if (fallen[i].used) {
     const Fallen &f = fallen[i];
     const float mid = f.a > 0.5f ? 0.25f : 0;   // lying: its middle

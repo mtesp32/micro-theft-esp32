@@ -1,16 +1,29 @@
 #pragma once
-// A car as something solid: what it touches, and what keeps it out of houses and
-// water. It is two circles, one at each end.
+// Cars as something solid: what they touch, how they push each other, and what
+// keeps them out of houses and water. Each one is two circles, one at each end.
 #include "car.h"
 
 namespace world {
 
+enum Mode : uint8_t { NONE, LOOSE, DRIVES, CRASHED, PLAYER };
 struct Body {
   float x, y, h, c, s;       // place, heading and its cosine and sine
   float vx, vy, w;           // sliding and spinning after a hit
   float v;                   // driving
+  Mode mode;
+  uint8_t paint, dir;
+  char what;                 // at the next intersection: S, R or L
+  int ax, ay, key;           // the next intersection; for a parked car, where it stood
+  float wait, pushy;
+  bool go, brake;            // go: may cross the intersection
+  int ix, iy;                // the place in 1/1024 cell, for quick checks
 };
 const float CR = 0.062f, COFF = 0.045f;   // radius of the circles, and how far each is from the middle
+
+template <class T> inline void mark(T &t) { t.ix = (int)(t.x * 1024); t.iy = (int)(t.y * 1024); }
+template <class T> inline bool nearTo(const T &t, int ix, int iy, int r) {
+  return (unsigned)(t.ix - ix + r) <= (unsigned)(2 * r) && (unsigned)(t.iy - iy + r) <= (unsigned)(2 * r);
+}
 
 // Is a circle at x, y touched by the car?
 inline bool touches(const Body &b, float x, float y, float r) {
@@ -18,6 +31,52 @@ inline bool touches(const Body &b, float x, float y, float r) {
   if (fabsf(dx) > 0.2f || fabsf(dy) > 0.2f) return false;
   const float along = constrain(dx * b.c + dy * b.s, -COFF, COFF), ex = dx - b.c * along, ey = dy - b.s * along;
   return ex * ex + ey * ey < (r + CR) * (r + CR);
+}
+
+void upset(Body &b) {   // a driver who was hit lets go of the wheel
+  if (b.mode != DRIVES) return;
+  b.vx += b.c * b.v;
+  b.vy += b.s * b.v;
+  b.v = 0;
+  b.mode = CRASHED;
+  b.wait = 0;
+}
+
+// Pushes two cars apart; with `knock` the hit also moves and spins them.
+bool collide(Body &a, Body &b, float shareA, bool knock) {
+  const float INERTIA = 0.004f;
+  if (fabsf(b.x - a.x) > 0.22f || fabsf(b.y - a.y) > 0.22f) return false;
+  bool hit = false, hard = false;
+  for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+    const float rax = a.c * COFF * i, ray = a.s * COFF * i, rbx = b.c * COFF * j, rby = b.s * COFF * j;
+    float nx = b.x + rbx - a.x - rax, ny = b.y + rby - a.y - ray, d2 = nx * nx + ny * ny;
+    if (d2 >= 4 * CR * CR || d2 < 1e-9f) continue;
+    const float d = sqrtf(d2), push = 2 * CR - d;
+    nx /= d;
+    ny /= d;
+    hit = true;
+    a.x -= nx * push * shareA;
+    a.y -= ny * push * shareA;
+    b.x += nx * push * (1 - shareA);
+    b.y += ny * push * (1 - shareA);
+    if (!knock) continue;
+    const float cax = rax + nx * CR, cay = ray + ny * CR, cbx = rbx - nx * CR, cby = rby - ny * CR;
+    const float vn = (a.vx + a.c * a.v - a.w * cay - b.vx - b.c * b.v + b.w * cby) * nx + (a.vy + a.s * a.v + a.w * cax - b.vy - b.s * b.v - b.w * cbx) * ny;
+    if (vn <= 0) continue;
+    const float ta = cax * ny - cay * nx, tb = cbx * ny - cby * nx, imp = 1.2f * vn / (2 + (ta * ta + tb * tb) / INERTIA);
+    a.vx -= imp * nx;
+    a.vy -= imp * ny;
+    a.w -= ta * imp / INERTIA;
+    b.vx += imp * nx;
+    b.vy += imp * ny;
+    b.w += tb * imp / INERTIA;
+    if (imp > 0.09f) hard = true;
+  }
+  if (hard) {
+    upset(a);
+    upset(b);
+  }
+  return hit;
 }
 
 // After a car was pushed out of something in the direction dx, dy: the player's

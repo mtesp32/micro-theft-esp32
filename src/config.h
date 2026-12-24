@@ -62,3 +62,4 @@
 #define WORLD_DEFAULT    1        // 1 = the free city is the first choice after Play, on boards that have it
 #define WORLD_SPEED      0.58f    // your car, per second
 #define WORLD_SPEED_TURN 0.4f     // the same in a turn
+#define WORLD_TRAFFIC    24       // cars that drive around you

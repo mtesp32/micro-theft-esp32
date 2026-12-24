@@ -70,6 +70,11 @@ void addTurn(char what) {   // through the intersection, then up to shortly befo
   addLine(path[pathN - 1], {atX + 0.5f + r2.x * LANE - e2.x * 0.62f, atY + 0.5f + r2.y * LANE - e2.y * 0.62f});
 }
 
+// The speed that keeps a distance to whatever is ahead (traffic.h). `self` is
+// not set for the player's car. `by`: the car that is in the way.
+struct Body;
+float clearAhead(float x, float y, float c, float s, const Body *self, const Body **by);
+
 void driveItself(float dt) {
   const float LOOK = 0.3f;
   int near = 0;
@@ -91,6 +96,10 @@ void driveItself(float dt) {
   const float want = 2 * sinf(wrapAngle(atan2f(aim.y - me.y, aim.x - me.x) - me.h)) / LOOK;   // 1 / radius
   me.turn += (constrain(want, -BEND, BEND) - me.turn) * min(1.0f, dt * 12);
   float speed = fabsf(me.turn) > 1.2f ? WORLD_SPEED_TURN : WORLD_SPEED;
+  speed = min(speed, clearAhead(me.x, me.y, cosf(me.h), sinf(me.h), nullptr, nullptr));
+  static float waits = 0;   // stuck face to face with another car: creep on after a while
+  waits = speed < 0.03f ? min(4.0f, waits + dt) : max(0.0f, waits - 2 * dt);
+  if (waits > 2.5f) speed = 0.15f;
   braking = speed < me.v - 0.03f;
   me.v += constrain(speed - me.v, -1.4f * dt, 0.6f * dt);
   me.h = wrapAngle(me.h + me.v * me.turn * dt);

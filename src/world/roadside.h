@@ -1,16 +1,20 @@
 #pragma once
-// What stands along the streets: palms and lamps. Nothing of this is stored,
-// it is worked out from the place; only what the player broke is.
+// What stands along the streets: palms, lamps and parked cars. Nothing of this is
+// stored, it is worked out from the place; only what the player changed is.
 #include "bodies.h"
 
 namespace world {
 
 uint8_t broken[MAP * MAP / 4];   // a bit per side of a cell: the post is broken
+uint8_t taken[MAP * MAP / 4];    // the same: the parked car was pushed away
 
 struct Roadside {
   int32_t postX, postY;          // in 1/4096 cell
+  int32_t carX, carY;
   int key;                       // the bit above
-  bool post, lamp;
+  bool post, lamp, car;
+  uint8_t paint;
+  int8_t c, s;                   // where the parked car points
 };
 inline bool hasThings(int cx, int cy) {
   const int k = cellAt(cx, cy);
@@ -40,6 +44,14 @@ HOT Roadside roadside(int cx, int cy, int k) {   // k: which side of the street
   r.postY = cy * 4096 + (sv ? 2048 : side);
   r.lamp = bridge || blockKind(nx >> 2, ny >> 2) == TOWERS;
   r.post = !isSet(broken, r.key);
+  const int park = k ? 3154 : 942;
+  const uint32_t h = hash((cy & (MAP - 1)) * 4096 + (cx & (MAP - 1)) * 2 + k);
+  r.carX = cx * 4096 + (sv ? park : 2048);
+  r.carY = cy * 4096 + (sv ? 2048 : park);
+  r.car = h % 5 < 2 && !bridge && !isSet(taken, r.key);
+  r.paint = (h >> 8) % 4 + 1;
+  r.c = sv ? 0 : k ? 1 : -1;
+  r.s = sv ? (k ? -1 : 1) : 0;
   return r;
 }
 
@@ -77,8 +89,11 @@ void moveFallen(float dt) {
 
 void placeRoadside() {   // everything stands again
   memset(broken, 0, sizeof broken);
+  memset(taken, 0, sizeof taken);
   memset(fallen, 0, sizeof fallen);
 }
+
+void wake(const Roadside &r);    // a parked car that is hit becomes a car that can move (traffic.h)
 
 // What a moving car touches at the side of the street. True if a post broke.
 bool hitRoadside(const Body &b, int cx, int cy) {
@@ -90,6 +105,9 @@ bool hitRoadside(const Body &b, int cx, int cy) {
       breakPost(r, b.vx + b.c * b.v, b.vy + b.s * b.v);
       broke = true;
     }
+    if (!r.car) continue;
+    const float x = r.carX / 4096.0f, y = r.carY / 4096.0f;
+    if (touches(b, x + r.c * COFF, y + r.s * COFF, CR) || touches(b, x - r.c * COFF, y - r.s * COFF, CR)) wake(r);
   }
   return broke;
 }
