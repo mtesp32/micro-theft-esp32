@@ -120,6 +120,8 @@ The logo and the text screens are pre-rendered images in `src/sprites.h`. Everyt
 
 This needs Google Chrome (or set `CHROME` to a Chromium binary) and Python 3.
 
+The characters of the coming city mode are drawn in code too. See all of them in [`assets/`](assets/README.md).
+
 ## Contributing
 
 Ideas and bug reports are welcome as issues. For bigger changes, open an issue first.
