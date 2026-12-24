@@ -19,6 +19,21 @@ python3 -m pip install pillow   # once
 python3 tools/make_characters.py
 ```
 
+## The island
+
+The map of the free city, with its houses, parks, streets and beaches:
+
+![The island from above](island.png)
+
+The coast, the parks and the streets are lists in [`tools/make_island.py`](../tools/make_island.py). To change the city, edit them there and run:
+
+```sh
+python3 -m pip install numpy pillow   # once
+python3 tools/make_island.py
+```
+
+It checks that every street can be reached and none is a dead end.
+
 ## Loading pictures
 
 After *Play*, the game shows three of these at random, one after the other:
