@@ -1,10 +1,12 @@
 #pragma once
 // Chase-camera view of the same game: the road runs to the horizon and bends,
-// cars are seen from behind. It only draws; the rules live in game.h.
+// cars are seen from behind. It only draws; the rules live in game.h and the
+// houses of the city in city.h.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
 #include "game.h"
+#include "city.h"
 
 namespace view3d {
 
@@ -33,6 +35,10 @@ const float BEHIND = 105;          // police start this far behind the player
 const float GRID = 120;            // ground grid spacing along the road
 const float DASH = 120;            // lane dash plus gap; the dash is a third of it
 const float PALM_GAP = 260;        // distance between roadside palms
+const float WALL = ROAD_HALF + city::SIDEWALK;   // from the middle of the road to the houses
+const float HOUSES_FROM = -38, HOUSES_TO = 1250; // houses are drawn between these distances
+const int   HOUSE_BLOCKS = 4;      // blocks that can be in sight at once
+const float STREET_THINGS_TO = 800;   // palms and lamps on the sidewalk are drawn up to here
 const int SKY_TILE = 480;          // the skyline repeats after this many px
 
 Camera cam = CAMERAS[0];           // the camera in use, set by layout()
@@ -134,6 +140,51 @@ void drawSky(float turn) {
 }
 
 // ---------- road -----------------------------------------------------------
+// One row of the open highway's ground: a grid, on both sides of the road.
+void gridRow(int y, bool stripe, bool cross) {
+  const uint16_t groundA = C(0x14002e), groundB = C(0x1b0440), line = C(0x8a1f78);
+  const int xc = (int)rowX[y], rows = y - cam.horizon;
+  const float s = rowScale[y];
+  gfx->writeFastHLine(0, y, screen::w, stripe ? groundB : groundA);
+  if (cross) gfx->writeFastHLine(0, y, screen::w, line);
+  if (rows < 3) return;
+  int w = max(1, (int)(s * 1.5f));
+  for (int j = 1; j <= 4; j++) {
+    int off = (int)((ROAD_HALF + j * 46) * cam.wide * s);
+    gfx->writeFastHLine(xc - off, y, w, line);
+    gfx->writeFastHLine(xc + off, y, w, line);
+  }
+}
+
+// One row of the ground in the city, `pos` px into its block. Returns false where
+// a side street or a crosswalk is: there the road has no edges and no lane dashes.
+bool cityRow(int y, float pos, uint16_t road) {
+  const uint16_t plot = C(0x0f0320), walkA = C(0x2e1c48), walkB = C(0x241638), middle = C(0x1f7880), stripe = C(0xc9b8e8);
+  const int xc = (int)rowX[y], rows = y - cam.horizon;
+  const float px = cam.wide * rowScale[y];
+  const int half = (int)(ROAD_HALF * px);
+  const bool detail = rows >= 5;        // further away a row covers more than a street
+  if (detail && pos < city::STREET) {   // side street with its middle line
+    gfx->writeFastHLine(0, y, screen::w, road);
+    if (fabsf(pos - city::STREET / 2) < 2 + 0.6f / rowScale[y]) {
+      if (xc - half > 2) gfx->writeFastHLine(0, y, xc - half - 2, middle);
+      if (xc + half + 2 < screen::w) gfx->writeFastHLine(xc + half + 2, y, screen::w - xc - half - 2, middle);
+    }
+    return false;
+  }
+  const int side = (int)(WALL * px) + 1;
+  if (xc - side > 0) gfx->writeFastHLine(0, y, xc - side, plot);
+  if (xc + side < screen::w) gfx->writeFastHLine(xc + side, y, screen::w - xc - side, plot);
+  gfx->writeFastHLine(xc - side, y, side * 2, detail && ((int)(pos * (1 / 30.0f)) & 1) ? walkB : walkA);
+  if (rows < 8) return true;
+  bool crosswalk = (pos > city::STREET + 5 && pos < city::STREET + 24) || (pos > city::BLOCK - 24 && pos < city::BLOCK - 5);
+  if (!crosswalk) return true;
+  gfx->writeFastHLine(xc - half, y, half * 2, road);
+  const float gap = ROAD_HALF * 2 / 10 * px;
+  for (int i = 0; i < 10; i++) gfx->writeFastHLine((int)(xc - half + (i + 0.25f) * gap), y, max(1, (int)(gap * 0.5f)), stripe);
+  return false;
+}
+
 void drawRoad() {
   float scroll = game::scroll;
   // Where the road centre sits on each row: add up the bend from the player outward.
@@ -145,26 +196,25 @@ void drawRoad() {
     rowX[y] = screen::cx + X * cam.wide * rowScale[y];
   }
 
-  const uint16_t groundA = C(0x14002e), groundB = C(0x1b0440), line = C(0x8a1f78);
   const uint16_t road = C(0x0a0014), edge = C(0xff3ea5), dash = C(0x3ef0ff), dashFar = C(0x1f7880);
   // Positions along the road, kept small and positive so no slow float modulo is needed per row.
   float gridPos = wrap(scroll, GRID * 2) + GRID * 2, dashPos = wrap(scroll, DASH) + DASH;
+  float blockPos = wrap(scroll, city::BLOCK);
+  const bool houses = city::hasHouses();
   long lastCell = 0;
   for (int y = cam.horizon; y < screen::h; y++) {
     float s = rowScale[y], d = rowDist[y];
     int xc = (int)rowX[y], rows = y - cam.horizon;
-    long cell = (long)((gridPos + d) * (1 / GRID));
-    bool near = rows >= 6;
-    gfx->writeFastHLine(0, y, screen::w, near && (cell & 1) ? groundB : groundA);
-    if (near && cell != lastCell && y > cam.horizon + 6) gfx->writeFastHLine(0, y, screen::w, line);
-    lastCell = cell;
-    if (rows >= 3) {
-      int w = max(1, (int)(s * 1.5f));
-      for (int j = 1; j <= 4; j++) {
-        int off = (int)((ROAD_HALF + j * 46) * cam.wide * s);
-        gfx->writeFastHLine(xc - off, y, w, line);
-        gfx->writeFastHLine(xc + off, y, w, line);
-      }
+    if (houses) {
+      float pos = blockPos + d;
+      while (pos >= city::BLOCK) pos -= city::BLOCK;
+      if (pos < 0) pos += city::BLOCK;
+      if (!cityRow(y, pos, road)) continue;
+    } else {
+      long cell = (long)((gridPos + d) * (1 / GRID));
+      bool near = rows >= 6;
+      gridRow(y, near && (cell & 1), near && cell != lastCell && rows > 6);
+      lastCell = cell;
     }
     int half = (int)(ROAD_HALF * cam.wide * s);
     if (half < 1) continue;
@@ -248,6 +298,128 @@ void roadPalm(float x, float yb, float s, int side) {
   gfx->fillTriangle(x - L * 2 / 3, ty - L / 3, x, ty + L / 3, x + L * 2 / 3, ty - L / 3, col);
 }
 
+// A street lamp on the sidewalk, its arm over the road.
+void lamp(float x, float yb, float s, int side) {
+  const float px = cam.wide * s;
+  const int h = (int)(92 * px), w = max(1, (int)(2.4f * px)), arm = (int)(18 * px), top = (int)yb - h;
+  const uint16_t pole = C(0x4a3a70);
+  gfx->fillRect((int)x - w / 2, top, w, h, pole);
+  if (arm > 1) gfx->fillRect((int)(side > 0 ? x - arm : x), top, arm, w, pole);
+  const int headW = max(1, (int)(9 * px));
+  gfx->fillRect((int)(x - side * arm - headW / 2), top + w, headW, max(1, (int)(3 * px)), C(0xfff0b8));
+}
+
+// ---------- houses ---------------------------------------------------------
+struct Spot { float px, x, y; };   // px per game px, middle of the road and ground row at one distance
+Spot spotAt(float d) {
+  float s = CAM / (CAM + d), y = cam.horizon + span * s;
+  Spot p = {cam.wide * s, (float)screen::cx, y};
+  if (y < cam.base) {
+    int r = (int)y;
+    float f = y - r;
+    if (r <= cam.horizon) { r = cam.horizon + 1; f = 0; }
+    p.x = rowX[r] + (rowX[r + 1] - rowX[r]) * f;
+  }
+  return p;
+}
+
+// A wall between two upright edges at xa and xb, each from its top row t to its bottom row b.
+void wallBetween(float xa, float ta, float ba, float xb, float tb, float bb, uint16_t col) {
+  if (xa > xb) { std::swap(xa, xb); std::swap(ta, tb); std::swap(ba, bb); }
+  int x0 = max(0, (int)xa), x1 = min(screen::w - 1, (int)xb);
+  if (x1 < x0) return;
+  const float k = xb - xa > 0.5f ? 1 / (xb - xa) : 0, skip = max(0.0f, x0 - xa);
+  // Rows in 1/65536, so the loop over the columns needs no float.
+  const float dt = (tb - ta) * k, db = (bb - ba) * k;
+  int32_t t = (int32_t)((ta + dt * skip) * 65536), tStep = (int32_t)(dt * 65536);
+  int32_t b = (int32_t)((ba + db * skip) * 65536), bStep = (int32_t)(db * 65536);
+  for (int x = x0; x <= x1; x++, t += tStep, b += bStep) {
+    int top = max(0, (int)(t >> 16)), bottom = min(screen::h, (int)(b >> 16));
+    if (bottom > top) gfx->writeFastVLine(x, top, bottom - top, col);
+  }
+}
+
+// One house, its front along the road and the end that faces the camera. `near`
+// is the distance to that end.
+void house(long block, int side, int lot, float near) {
+  const city::Style &style = city::style();
+  const city::House h = city::houseAt(block, side, lot);
+  const bool cut = near < HOUSES_FROM;       // the near end is behind the camera
+  const float far = near + city::LOT;
+  const Spot a = spotAt(cut ? HOUSES_FROM : near), b = spotAt(far);
+  const float xa = a.x + side * WALL * a.px, xb = b.x + side * WALL * b.px;
+  if (side > 0 ? min(xa, xb) >= screen::w : max(xa, xb) < 0) return;
+  const float ta = a.y - h.height * a.px, tb = b.y - h.height * b.px;
+
+  // Every color of this house, faded by its distance.
+  const uint32_t haze = 0x6a2474;
+  const int fade = constrain((int)((far - 250) * (218 / (HOUSES_TO - 250))), 0, 218);   // of 256
+  auto faded = [&](uint32_t c) { return C(blendRGB(c, haze, fade)); };
+  const uint32_t base = style.wall[(h.seed >> 8) & 3];
+  const uint16_t dark = faded(blendRGB(base, 0x000000, 140)), trim = faded(style.trim[(h.seed >> 10) % 3]);
+  const uint16_t lit[3] = {faded(style.window[0]), faded(style.window[1]), faded(style.window[2])};
+  const bool hasTrim = (h.seed >> 12) % style.trimOneIn == 0;
+
+  // The end facing the camera, as far as the house in front does not hide it.
+  const float hidden = !cut && lot > 0 ? city::houseAt(block, side, lot - 1).height : 0;
+  if (!cut && hidden < h.height) {
+    const int w = (int)(city::DEPTH * a.px) + 1, x = (int)(side > 0 ? xa : xa - w + 1), y = (int)ta;
+    gfx->fillRect(x, y, w, (int)((h.height - hidden) * a.px) + 1, faded(blendRGB(base, 0x000000, 90)));
+    if (city::FLOOR * a.px > 3.5f) {
+      const int ww = max(1, (int)(9 * a.px)), wh = max(1, (int)(11 * a.px));
+      for (int f = 0; f < h.floors; f++) {
+        const float z = f * city::FLOOR + 8;
+        if (z < hidden) continue;
+        const int wy = (int)(a.y - (z + 11) * a.px);
+        if (wy + wh < 0) break;
+        for (int i = 0; i < city::END_BAYS; i++) {
+          const int wx = (int)(xa + side * (14 + i * city::DEPTH / city::END_BAYS) * a.px) - (side < 0 ? ww : 0);
+          if (side > 0 ? wx >= screen::w : wx + ww < 0) break;
+          const uint32_t r = city::windowAt(h, 256 + f * city::END_BAYS + i);
+          gfx->fillRect(wx, wy, ww, wh, (int)(r & 127) < style.lit ? lit[(r >> 7) % 3] : dark);
+        }
+      }
+      if (hasTrim) gfx->fillRect(x, y, w, max(1, (int)(3 * a.px)), trim);
+    }
+  }
+
+  // The front along the road.
+  wallBetween(xa, ta, a.y, xb, tb, b.y, faded(base));
+  auto line = [&](float z, float thick, uint16_t col) {   // a line along the front, z above the ground
+    wallBetween(xa, a.y - (z + thick) * a.px - 0.9f, a.y - z * a.px, xb, b.y - (z + thick) * b.px - 0.9f, b.y - z * b.px, col);
+  };
+  const float seen = fabsf(xa - xb);
+  if (seen >= city::BAYS) {
+    const float bay = city::LOT / city::BAYS;
+    const int first = style.shops ? 1 : 0;   // the lowest floor with windows
+    for (int i = 0; i < city::BAYS; i++) {
+      const float d = near + bay * (i + 0.22f);
+      if (d < HOUSES_FROM) continue;
+      const Spot p = spotAt(d), q = spotAt(d + bay * 0.56f);
+      const float x0 = p.x + side * WALL * p.px, x1 = q.x + side * WALL * q.px;
+      const int x = (int)min(x0, x1), w = max(1, (int)fabsf(x0 - x1));
+      if (x >= screen::w || x + w < 0) continue;
+      const float px = (p.px + q.px) * 0.5f, ground = (p.y + q.y) * 0.5f;
+      const int wh = max(1, (int)(12 * px));
+      const int32_t up = (int32_t)(city::FLOOR * px * 65536);       // one floor, rows in 1/65536
+      int32_t row = (int32_t)((ground - (first * city::FLOOR + 19) * px) * 65536);
+      for (int f = first; f < h.floors; f++, row -= up) {
+        const int y = row >> 16;
+        if (y + wh < 0) break;
+        const uint32_t r = city::windowAt(h, f * city::BAYS + i);
+        gfx->fillRect(x, y, w, wh, (int)(r & 127) < style.lit ? lit[(r >> 7) % 3] : dark);
+      }
+      if (style.shops) gfx->fillRect(x, (int)(ground - 17 * px), w, max(1, (int)(15 * px)), faded(0xe09a6c));
+    }
+  } else if (seen >= 2) {                    // far away: a lit line on some floors
+    const uint16_t glow = C(blendRGB(style.window[0], haze, 128));
+    for (int f = 1; f < h.floors; f += 2)
+      if ((h.seed >> f) & 1) gfx->fillRect((int)min(xa, xb), (int)(b.y - (f * city::FLOOR + 14) * b.px), (int)seen, 1, glow);
+  }
+  if (hasTrim) line(h.height - 4, 3, trim);
+  if (style.shops && a.px > 0.28f) line(city::FLOOR - 3, 2.5f, faded(0xd8b4d8));   // awning over the shops
+}
+
 // Flashing red/blue bar low in the lane the police are coming up in.
 void sirenMarker(float laneX, uint32_t ms) {
   const int y = cam.marker;
@@ -257,8 +429,26 @@ void sirenMarker(float laneX, uint32_t ms) {
   gfx->fillRoundRect(cx + 1, y, 14, 6, 2, a ? C(0x1a3070) : game::BLUE);
 }
 
-enum Kind : uint8_t { PALM_L, PALM_R, COIN, CAR, PLAYER };
-struct Item { float d; uint8_t kind, idx; };
+enum Kind : uint8_t { PALM_L, PALM_R, COIN, CAR, PLAYER, LAMP_L, LAMP_R, HOUSE_L, HOUSE_R };
+struct Item { float d; uint8_t kind, idx; };   // idx: which coin or car; for a house its lot, counted from the first block in sight
+
+// Houses, and what stands on the sidewalk in front of them. Added far to near,
+// so the list needs little sorting.
+int addStreet(Item *items, long block) {
+  int n = 0;
+  const city::Style &style = city::style();
+  for (int i = HOUSE_BLOCKS * city::LOTS - 1; i >= 0; i--) {
+    float near = (block + i / city::LOTS) * city::BLOCK - game::scroll + city::STREET + (i % city::LOTS) * city::LOT;
+    if (near + city::LOT < HOUSES_FROM + 4 || near > HOUSES_TO) continue;
+    float mid = near + city::LOT / 2;
+    items[n++] = {mid, HOUSE_L, (uint8_t)i};
+    items[n++] = {mid, HOUSE_R, (uint8_t)i};
+    if (mid > STREET_THINGS_TO) continue;
+    if (style.lamps && (i & 1)) { items[n++] = {mid - 1, LAMP_L, 0}; items[n++] = {mid - 1, LAMP_R, 0}; }
+    if (style.palms) { items[n++] = {mid - 31, PALM_L, 0}; items[n++] = {mid - 31, PALM_R, 0}; }
+  }
+  return n;
+}
 
 void render(uint32_t ms, bool hud = true) {
   using namespace game;
@@ -271,15 +461,22 @@ void render(uint32_t ms, bool hud = true) {
   else if (cop && cop->y > PLAYER_Y + 20) sirenMarker(cop->x, ms);   // police still behind you
 
   // Everything standing on the road, sorted far to near.
-  static Item items[MAX_CARS + MAX_COINS + 20];
+  static Item items[MAX_CARS + MAX_COINS + 1 + HOUSE_BLOCKS * city::LOTS * 6];
   int n = 0;
-  float first = PALM_GAP - wrap(scroll, PALM_GAP);
-  for (int k = -1; k < 6; k++) {
-    float d = first + k * PALM_GAP;
-    if (d < -25 || d > 1400) continue;
-    items[n++] = {d, PALM_L, 0};
-    items[n++] = {d, PALM_R, 0};
+  const bool houses = city::hasHouses();
+  const long block = (long)((scroll + HOUSES_FROM) / city::BLOCK);   // of the last house still in sight
+  if (houses) n = addStreet(items, block);
+  else {
+    float first = PALM_GAP - wrap(scroll, PALM_GAP);
+    for (int k = -1; k < 6; k++) {
+      float d = first + k * PALM_GAP;
+      if (d < -25 || d > 1400) continue;
+      items[n++] = {d, PALM_L, 0};
+      items[n++] = {d, PALM_R, 0};
+    }
   }
+  // In the city the palms are smaller and stand on the sidewalk.
+  const float palmOff = ROAD_HALF + (houses ? 9 : 28), palmSize = houses ? 0.7f : 1;
   for (int i = 0; i < MAX_COINS; i++)
     if (coins[i].alive) items[n++] = {PLAYER_Y - coins[i].y, COIN, (uint8_t)i};
   for (int i = 0; i < MAX_CARS; i++)
@@ -294,6 +491,10 @@ void render(uint32_t ms, bool hud = true) {
 
   for (int i = 0; i < n; i++) {
     const Item &it = items[i];
+    if (it.kind == HOUSE_L || it.kind == HOUSE_R) {
+      house(block + it.idx / city::LOTS, it.kind == HOUSE_L ? -1 : 1, it.idx % city::LOTS, it.d - city::LOT / 2);
+      continue;
+    }
     bool isCop = it.kind == CAR && cars[it.idx].type == POLICE;
     float s;
     if (it.d >= 0) s = CAM / (CAM + it.d);
@@ -302,8 +503,10 @@ void render(uint32_t ms, bool hud = true) {
     else continue;                                    // passed and out of sight
     float yb = cam.horizon + span * s, xc = centerAt(yb);
     switch (it.kind) {
-      case PALM_L: roadPalm(xc - (ROAD_HALF + 28) * cam.wide * s, yb, s, -1); break;
-      case PALM_R: roadPalm(xc + (ROAD_HALF + 28) * cam.wide * s, yb, s, 1); break;
+      case PALM_L: roadPalm(xc - palmOff * cam.wide * s, yb, s * palmSize, -1); break;
+      case PALM_R: roadPalm(xc + palmOff * cam.wide * s, yb, s * palmSize, 1); break;
+      case LAMP_L: lamp(xc - (ROAD_HALF + 5) * cam.wide * s, yb, s, -1); break;
+      case LAMP_R: lamp(xc + (ROAD_HALF + 5) * cam.wide * s, yb, s, 1); break;
       case COIN: {
         float r = 6 * cam.wide * s;
         int x = (int)(xc + (coins[it.idx].x - ROAD_MID) * cam.wide * s);
@@ -322,7 +525,7 @@ void render(uint32_t ms, bool hud = true) {
         break;
     }
   }
-  if (hud) drawHud();
+  if (hud) drawHud(houses);   // houses reach up behind the stars
 }
 
 }  // namespace view3d

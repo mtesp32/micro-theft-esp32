@@ -54,6 +54,15 @@ inline uint32_t mixRGB(uint32_t a, uint32_t b, float t) {
 }
 inline uint16_t mix(uint32_t a, uint32_t b, float t) { return C(mixRGB(a, b, t)); }
 
+// The same in whole numbers, t from 0 to 256: for colors worked out in every
+// frame, on chips without float hardware.
+inline uint32_t blendRGB(uint32_t a, uint32_t b, int t) {
+  uint32_t rb = a & 0xff00ff, g = a & 0x00ff00;
+  rb += (((b & 0xff00ff) - rb) * t) >> 8;
+  g += (((b & 0x00ff00) - g) * t) >> 8;
+  return (rb & 0xff00ff) | (g & 0x00ff00);
+}
+
 struct Stop { float o; uint32_t c; };
 inline uint32_t gradRGB(const Stop *s, int n, float t) {
   if (t <= s[0].o) return s[0].c;

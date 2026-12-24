@@ -366,17 +366,26 @@ void drawPickup(const Coin &c, int x, int y, float r, uint32_t ms) {
 
 // Wanted stars on the left, coins on the right, in one row at the top, and the
 // ring after a crash or a pickup. Shared by every view. A round screen is narrow
-// at the top, so there the row sits lower and further in.
+// at the top, so there the row sits lower and further in. `plates` puts a dark
+// plate behind both, for a view that is busy up there.
 const int HUD_Y = 12, HUD_INSET = 5, HUD_Y_ROUND = 34, HUD_INSET_ROUND = 52;
 const int HUD_STAR_R = 6, HUD_STAR_GAP = 16;
 
-void drawHud() {
+const int HUD_PLATE_H = 20;
+
+void drawHud(bool plates = false) {
   const int y = screen::isRound ? HUD_Y_ROUND : HUD_Y, inset = screen::isRound ? HUD_INSET_ROUND : HUD_INSET;
-  for (int i = 0; i < MAX_STARS; i++)
-    outlinedStar(inset + HUD_STAR_R + 1 + i * HUD_STAR_GAP, y, HUD_STAR_R, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   char buf[8];
   snprintf(buf, sizeof buf, "%d", coinCount);
-  int x = screen::w - inset - (18 + (int)strlen(buf) * 12);   // the coin and its number end at the inset
+  const int coinsW = 18 + (int)strlen(buf) * 12;
+  int x = screen::w - inset - coinsW;   // the coin and its number end at the inset
+  if (plates) {
+    const int top = y - HUD_PLATE_H / 2, r = HUD_PLATE_H / 2;
+    gfx->fillRoundRect(inset - 3, top, MAX_STARS * HUD_STAR_GAP + 4, HUD_PLATE_H, r, C(0x0a0014));
+    gfx->fillRoundRect(x - 4, top, coinsW + 7, HUD_PLATE_H, r, C(0x0a0014));
+  }
+  for (int i = 0; i < MAX_STARS; i++)
+    outlinedStar(inset + HUD_STAR_R + 1 + i * HUD_STAR_GAP, y, HUD_STAR_R, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
   drawCoin(x + 7, y, coinPop > 0 ? 8 : 6, 1);
   gfx->setTextSize(2);
   gfx->setTextColor(C(0x0a0014));

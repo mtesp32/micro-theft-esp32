@@ -103,7 +103,7 @@ Boards of this kind differ in their pins. Compare yours with [`src/boards/esp32s
 
 ## Tuning
 
-Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. Set `SHOW_FPS` to `1` for a frame counter.
+Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `PLACE_DEFAULT` sets where the 3D road runs: the open highway, a beach town or downtown. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. Set `SHOW_FPS` to `1` for a frame counter.
 
 Two values belong to the board and are in [`src/boards/esp32c3_round.h`](src/boards/esp32c3_round.h): if the picture shows noise, lower `SPI_HZ` to `40000000UL`, and if steering feels reversed, set `ENC_REVERSE` to `1`.
 
