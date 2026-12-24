@@ -149,13 +149,14 @@ const ViewLayout VIEWS[3] = {
   {5, 152, 36, -46, 1, 22, 1, 11},     // LANDSCAPE: name and hint side by side
 };
 
-void renderView(bool is3d, float tm) {
+const int VIEW_EDGE = 10;   // at least this much panel on both sides of the name
+
+void renderView(const Sprite &name, const Sprite &hint, float tm) {
   const ViewLayout &L = VIEWS[screen::shape()];
-  const int x = screen::cx - L.panelW / 2, mid = L.panelY + L.panelH / 2;
-  gfx->fillRoundRect(x, L.panelY, L.panelW, L.panelH, 10, C(0x0a0014));
-  gfx->drawRoundRect(x, L.panelY, L.panelW, L.panelH, 10, C(0xff3ea5));
-  drawSprite(is3d ? SPR_MODE_3D : SPR_MODE_2D, mid + L.nameY, L.nameX);
-  const Sprite &hint = SCREEN_TURNS ? (is3d ? SPR_ROTATE_2D : SPR_ROTATE_3D) : (is3d ? SPR_TURN_2D : SPR_TURN_3D);
+  const int w = max<int>(L.panelW, name.w + 2 * VIEW_EDGE), x = screen::cx - w / 2, mid = L.panelY + L.panelH / 2;
+  gfx->fillRoundRect(x, L.panelY, w, L.panelH, 10, C(0x0a0014));
+  gfx->drawRoundRect(x, L.panelY, w, L.panelH, 10, C(0xff3ea5));
+  drawSprite(name, mid + L.nameY, L.nameX);
   drawSprite(hint, mid + L.hintY, L.hintX);
   if ((int)(tm * 2) % 2 == 0) drawSprite(SPR_PRESS_START, screen::h - L.pressUp);
 }

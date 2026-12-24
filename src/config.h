@@ -59,5 +59,6 @@
 // ---------- Free city -------------------------------------------------------
 // Distances are in streets: 1 = the width of a street, from house to house.
 #define WORLD_FPS        30       // pictures per second
+#define WORLD_DEFAULT    1        // 1 = the free city is the first choice after Play, on boards that have it
 #define WORLD_SPEED      0.58f    // your car, per second
 #define WORLD_SPEED_TURN 0.4f     // the same in a turn

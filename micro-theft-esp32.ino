@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Micro Theft ESP32 - a tiny driving game.
+   Micro Theft ESP32 - a tiny open city to drive through.
    Boards (src/boards/): ESP32-C3 + GC9A01 (240x240 round display) + KY-040
    rotary encoder, an M5StickC Plus2, or an ESP32-S3 with a round 480x480
    display inside a knob. The screens below are described for the knob; a
@@ -9,9 +9,11 @@
      menu   -> turn to choose Play, How to play or Settings, press to confirm
      settings -> place (highway, beach, city) and time of day of the
                3D road. Turn to choose a line, press to change it.
-     view   -> after Play: the empty road in 3D or 2D. Turn to switch,
-               press to start. The choice is remembered. A board that can
-               be held upright or lying picks the view that way instead.
+     view   -> after Play: what will be played runs behind a small panel.
+               Turn to switch between the free city and the road in 3D or
+               2D, press to start. The choice is remembered. A board that
+               can be held upright or lying picks 3D or 2D that way.
+     city   -> drive wherever you like: turn to steer.
      game   -> seen from behind the car (3D) or from above (2D).
                Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
@@ -47,7 +49,99 @@ float modeT = 0;
 bool paused = false;     // press during the game toggles this
 Mode afterSiren = Mode::Wanted;   // end screen that follows the frozen, flashing last frame
 Preferences prefs;       // remembers the chosen view and the settings across restarts
+const Ride FIRST_RIDE = HAS_WORLD ? FREE_CITY : ROAD_3D;   // the first one this board has
+int ride = FIRST_RIDE;   // what Play starts
 
+// ---------- The free city ----------------------------------------------------
+// It draws into smaller frames, which share the memory of the frame that
+// everything else draws into. So whoever draws first says which one it needs.
+#if HAS_WORLD
+bool inCity = false;            // the frame that is drawn now is one of the city
+void fullFrame() {
+  if (inCity) board::waitForDisplay();
+  inCity = false;
+  gfx = board::canvas;
+}
+uint8_t *cityFrame() {
+  inCity = true;
+  return board::smallFrame();
+}
+void beginCity() { world::init(); }
+void drawCity(bool hud) { world::render(cityFrame(), hud); }
+void updateCity(float dt, int clicks) { world::update(dt, clicks); }
+void cruiseCity(float dt) {     // nobody plays: the car drives by itself
+  world::byItself = true;
+  world::update(dt);
+}
+void startCity() {
+  world::reset();
+  world::byItself = false;
+}
+void showCity() {               // always at the same speed, so the drive looks smooth
+  static uint32_t next = micros();
+  const int32_t step = 1000000 / WORLD_FPS, left = next - micros();
+  if (left > 2000) delay(left / 1000 - 1);
+  while ((int32_t)(next - micros()) > 0) {}
+  if ((int32_t)(micros() - next) > step) next = micros();
+  next += step;
+  board::showSmall(world::rgb, nullptr, 0, 0);
+}
+#else                           // this board only has the road
+const bool inCity = false;
+void fullFrame() {}
+void beginCity() {}
+void drawCity(bool) {}
+void updateCity(float, int) {}
+void cruiseCity(float) {}
+void startCity() {}
+void showCity() {}
+#endif
+
+// ---------- The road -----------------------------------------------------------
+// The game through the chosen camera: chase view (3D) or top-down (2D).
+void drawGame(uint32_t ms, bool hud) {
+  fullFrame();
+  if (game::view3d) view3d::render(ms, hud);
+  else game::render(ms, hud);
+}
+void pickRide(int r) {
+  ride = r;
+  game::setView3d(ride != ROAD_2D);
+}
+// What is played, running behind the panel of the view screen.
+void drawRide(float dt, uint32_t ms) {
+  if (ride == FREE_CITY) {
+    cruiseCity(dt);
+    drawCity(false);
+  } else {
+    game::cruise(dt);
+    drawGame(ms, false);
+  }
+}
+const Sprite &rideName() {
+  if (ride == FREE_CITY) return SPR_FREE_CITY;
+  if (HAS_WORLD) return ride == ROAD_3D ? SPR_DRIVE_3D : SPR_DRIVE_2D;
+  return ride == ROAD_3D ? SPR_MODE_3D : SPR_MODE_2D;
+}
+const Sprite &rideHint() {
+  if (HAS_WORLD) return SPR_TURN_CHANGE;
+  if (SCREEN_TURNS) return ride == ROAD_3D ? SPR_ROTATE_2D : SPR_ROTATE_3D;
+  return ride == ROAD_3D ? SPR_TURN_2D : SPR_TURN_3D;
+}
+
+// The choice is remembered. A board that is turned by hand says it by itself.
+void keep(const char *key, bool value) { if (!prefs.isKey(key) || prefs.getBool(key) != value) prefs.putBool(key, value); }
+void keepRide() {
+  if (SCREEN_TURNS) return;
+  if (HAS_WORLD) keep("free", ride == FREE_CITY);
+  if (ride != FREE_CITY) keep("view3d", ride == ROAD_3D);
+}
+int keptRide() {
+  if (HAS_WORLD && prefs.getBool("free", WORLD_DEFAULT)) return FREE_CITY;
+  return prefs.getBool("view3d", VIEW_3D_DEFAULT) ? ROAD_3D : ROAD_2D;
+}
+
+// ---------- Changing the screen -------------------------------------------------
 void setMode(Mode m) {
   mode = m;
   modeT = 0;
@@ -58,11 +152,9 @@ void setMode(Mode m) {
   if (m == Mode::Loading) loading::next();
   if (m == Mode::Play || m == Mode::View || m == Mode::Settings) game::reset();   // the last two show the empty road
 }
-
-// The game through the chosen camera: chase view (3D) or top-down (2D).
-void drawGame(uint32_t ms, bool hud) {
-  if (game::view3d) view3d::render(ms, hud);
-  else game::render(ms, hud);
+void startRide() {
+  if (ride == FREE_CITY) startCity();
+  setMode(ride == FREE_CITY ? Mode::City : Mode::Play);
 }
 
 // ---------- Frame counter ---------------------------------------------------
@@ -94,7 +186,8 @@ void setup() {
   city::timeOfDay = min<int>(prefs.getUChar("time", TIME_DEFAULT), city::TIMES - 1);
   intro::init();
   view3d::init();
-  game::setView3d(prefs.getBool("view3d", VIEW_3D_DEFAULT));
+  beginCity();
+  pickRide(keptRide());
   setMode(Mode::Intro);
 }
 
@@ -128,9 +221,11 @@ void loop() {
         case menu::SHOW_SETTINGS: setMode(Mode::Settings); break;
         default: break;
       }
+      fullFrame();
       menu::render(dt, board::batteryPercent());
       break;
     case Mode::HowTo:
+      fullFrame();
       menu::renderHowTo();
       if (press) setMode(Mode::Menu);   // keeps the menu selection
       break;
@@ -142,28 +237,26 @@ void loop() {
         prefs.putUChar("place", city::place);
         prefs.putUChar("time", city::timeOfDay);
       }
+      fullFrame();
       game::cruise(dt);
       view3d::render(ms, false);
       menu::renderSettings();
       break;
     }
     case Mode::View:
-      if (SCREEN_TURNS) {   // lying on its side: from behind the car; upright: from above
-        if (screen::lying != game::view3d) game::setView3d(screen::lying);
-      } else if (wrapIndex(clicks, 2)) {
-        game::setView3d(!game::view3d);   // two views: every step switches
-      }
-      game::cruise(dt);
-      drawGame(ms, false);
-      menu::renderView(game::view3d, modeT);
+      if (SCREEN_TURNS) pickRide(screen::lying ? ROAD_3D : ROAD_2D);   // lying on its side: from behind the car; upright: from above
+      else if (clicks) pickRide(FIRST_RIDE + wrapIndex(ride - FIRST_RIDE + clicks, RIDES - FIRST_RIDE));
+      drawRide(dt, ms);
+      menu::renderView(rideName(), rideHint(), modeT);
       if (press) {
-        if (!SCREEN_TURNS && game::view3d != prefs.getBool("view3d", VIEW_3D_DEFAULT)) prefs.putBool("view3d", game::view3d);
+        keepRide();
         setMode(Mode::Loading);
       }
       break;
     case Mode::Loading:
+      fullFrame();
       loading::render(modeT);
-      if (press || modeT > LOADING_SECONDS) setMode(Mode::Play);
+      if (press || modeT > LOADING_SECONDS) startRide();
       break;
     case Mode::Play:
       if (paused) {   // pause menu: resume, restart or exit
@@ -204,7 +297,12 @@ void loop() {
         else { menu::reset(); setMode(Mode::Menu); }
       }
       break;
+    case Mode::City:
+      updateCity(dt, clicks);
+      drawCity(true);
+      break;
   }
   if (SHOW_FPS) drawFps();
-  board::show();
+  if (inCity) showCity();
+  else board::show();
 }
