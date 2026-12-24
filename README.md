@@ -12,6 +12,7 @@ A fan-made, non-commercial project. It is not affiliated with any game series.
 - **Menu:** turn the knob to choose *Play*, *How to play* or *Settings* and press to confirm.
 - **Settings:** choose where the 3D road runs (highway, beach or city) and the time of day (day, sunset or night). Press to change a value. The road behind the menu shows it at once, and the game remembers it.
 - **View:** after *Play*, the empty road runs in the 3D or the 2D view. Turn the knob to switch and press to start. The game remembers your choice.
+- **Loading:** three random pictures with characters from the city. Press to skip them.
 - **Game:** turn the knob to change lanes and collect the gold coins. Hitting a car gives you a wanted star. A white star on the road takes one wanted star away, and the rarer blue star takes all of them. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause, then choose *Resume*, *Restart* or *Exit*.
 - **End:** caught by the police, or *wanted* after 5 stars. The screen shows your stars, your coins and how long you lasted. Turn to choose *Retry* or *Menu*.
 
@@ -120,7 +121,7 @@ The logo and the text screens are pre-rendered images in `src/sprites.h`. Everyt
 
 This needs Google Chrome (or set `CHROME` to a Chromium binary) and Python 3.
 
-The characters of the coming city mode are drawn in code too. See all of them in [`assets/`](assets/README.md).
+The loading pictures and the characters of the coming city mode are drawn in code too. See all of them in [`assets/`](assets/README.md).
 
 ## Contributing
 

@@ -33,6 +33,7 @@
 #include "src/sprites.h"
 #include "src/intro.h"
 #include "src/game.h"
+#include "src/loading.h"
 #include "src/view3d.h"
 #include "src/menu.h"
 #include "src/mode.h"
@@ -51,6 +52,7 @@ void setMode(Mode m) {
   game::endChoice = 0;
   if (m == Mode::Intro) intro::reset();
   if (m == Mode::Settings) menu::resetSettings();
+  if (m == Mode::Loading) loading::next();
   if (m == Mode::Play || m == Mode::View || m == Mode::Settings) game::reset();   // the last two show the empty road
 }
 
@@ -157,8 +159,8 @@ void loop() {
       }
       break;
     case Mode::Loading:
-      game::renderLoading(modeT);
-      if (modeT > LOADING_SECONDS) setMode(Mode::Play);
+      loading::render(modeT);
+      if (press || modeT > LOADING_SECONDS) setMode(Mode::Play);
       break;
     case Mode::Play:
       if (paused) {   // pause menu: resume, restart or exit

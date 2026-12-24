@@ -4,7 +4,7 @@ The pictures of the game are original and written in code, so there are no drawi
 
 ## Characters
 
-They are made for the free city mode, which is still being built and not part of the game yet.
+They are made for the free city mode, which is still being built. Until then, some of them show up in the loading pictures below.
 
 ![All 18 characters from the front](characters.png)
 
@@ -17,4 +17,16 @@ A character is a short recipe of skin, hair, clothes and extras such as a hat or
 ```sh
 python3 -m pip install pillow   # once
 python3 tools/make_characters.py
+```
+
+## Loading pictures
+
+After *Play*, the game shows three of these at random, one after the other:
+
+![All nine loading pictures with their lines of text](loading.png)
+
+They use the characters from above. Every picture is a function in [`tools/make_loading.py`](../tools/make_loading.py). To add or change one, edit it there and run:
+
+```sh
+python3 tools/make_loading.py
 ```

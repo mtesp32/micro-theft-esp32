@@ -7,7 +7,7 @@
 
 // ---------- Intro -----------------------------------------------------------
 #define INTRO_SPEED      1.3f  // grid and palm speed
-#define LOADING_SECONDS  1.2f
+#define LOADING_SECONDS  3.0f  // all pictures of the loading screen together
 
 // ---------- Game ------------------------------------------------------------
 #define ROAD_SPEED_START 100.0f   // px per second

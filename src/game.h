@@ -1,5 +1,5 @@
 #pragma once
-// The driving game (rules and top-down view), the loading screen and the two end screens.
+// The driving game (rules and top-down view) and the two end screens.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
@@ -478,19 +478,6 @@ void drawPaused() {
 void drawSirenRing(uint32_t ms) {
   bool a = sirenPhase(ms);
   edgeHalves(SIREN_EDGE[screen::shape()], a ? RED : BLUE, a ? BLUE : RED);
-}
-
-// Loading: title, progress bar and a joke, around the middle of the screen.
-void renderLoading(float tm) {
-  gfx->fillScreen(C(0x0c0018));
-  const int cy = screen::cy, bw = min(140, screen::w - 16), x = screen::cx - bw / 2;   // progress bar
-  drawSprite(SPR_LOADING, cy - 20);
-  gfx->drawRect(x, cy + 2, bw, 12, C(0xff3ea5));
-  gfx->drawRect(x + 1, cy + 3, bw - 2, 10, C(0xff3ea5));
-  gfx->fillRect(x + 3, cy + 5, (int)((bw - 6) * min(1.0f, tm / LOADING_SECONDS)), 6, C(0x3ef0ff));
-  static const Sprite *jokes[3] = {&SPR_JOKE1, &SPR_JOKE2, &SPR_JOKE3};
-  const Sprite &joke = *jokes[(int)(tm / 0.75f) % 3];
-  if (joke.w <= screen::w) drawSprite(joke, cy + 36);   // left out where it is wider than the screen
 }
 
 // Shared end screen: title, stars, reason, coins and seconds survived, then retry or menu.
