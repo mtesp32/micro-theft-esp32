@@ -54,15 +54,15 @@ const int BUILDINGS = 40;
 uint8_t bldW[BUILDINGS], bldH[BUILDINGS];
 int16_t bldX[BUILDINGS];
 
-// Picks the camera for the screen and fills the tables that depend on it.
-// Call it again when the shape of the screen changes.
+// Picks the camera for the screen and fills the tables that depend on it and on
+// the time of day. Call it again when either of them changes.
 void layout() {
   cam = CAMERAS[screen::shape()];
   span = cam.base - cam.horizon;
   carK = 20 * cam.wide / 30;
   sunY = cam.horizon - cam.sunUp;
-  static const Stop sky[] = {{0, 0x2b0057}, {0.6f, 0xff3ea5}, {1, 0xff9a3e}};
-  for (int y = 0; y < cam.horizon; y++) skyRow[y] = C(gradRGB(sky, 3, (float)y / cam.horizon));
+  const city::Light &light = city::light();
+  for (int y = 0; y < cam.horizon; y++) skyRow[y] = C(gradRGB(light.sky, 3, (float)y / cam.horizon));
   for (int y = 0; y < screen::LONG_SIDE; y++) {
     float s = y > cam.horizon ? (y - cam.horizon) / span : 0;
     rowScale[y] = s;
@@ -72,10 +72,10 @@ void layout() {
   for (int i = 0; i <= cam.sunR * 2; i++) {
     int dy = i - cam.sunR;
     sunHalf[i] = (uint8_t)sqrtf((float)(cam.sunR * cam.sunR - dy * dy));
-    sunRow[i] = mix(0xffe066, 0xff5e9a, i / (2.0f * cam.sunR));
-    for (int k = 0; k < 4; k++) {
+    sunRow[i] = mix(light.discTop, light.discBottom, i / (2.0f * cam.sunR));
+    for (int k = 0; k < 4 && light.stripe; k++) {
       int ys = (4 + k * 6) * cam.sunR / MAX_SUN_R;   // stripes across the lower half
-      if (dy >= ys && dy < ys + 1 + k / 2) sunRow[i] = C(0xff5ea8);
+      if (dy >= ys && dy < ys + 1 + k / 2) sunRow[i] = C(light.stripe);
     }
   }
 }
@@ -124,7 +124,7 @@ void drawSky(float turn) {
   int cx = screen::cx - (int)(turn * 30);
   for (int i = 0; i <= cam.sunR * 2; i++)
     gfx->writeFastHLine(cx - sunHalf[i], sunY - cam.sunR + i, sunHalf[i] * 2, sunRow[i]);
-  const uint16_t city = C(0x2a0845), lit = C(0xffd84a);
+  const uint16_t city = C(city::light().skyline), lit = C(city::light().skylineLit);
   int shift = (int)wrap(turn * 120, SKY_TILE);
   for (int i = 0; i < BUILDINGS; i++) {
     for (int rep = 0; rep < 2; rep++) {
@@ -142,10 +142,11 @@ void drawSky(float turn) {
 // ---------- road -----------------------------------------------------------
 // One row of the open highway's ground: a grid, on both sides of the road.
 void gridRow(int y, bool stripe, bool cross) {
-  const uint16_t groundA = C(0x14002e), groundB = C(0x1b0440), line = C(0x8a1f78);
+  const city::Light &light = city::light();
+  const uint16_t line = C(light.grid);
   const int xc = (int)rowX[y], rows = y - cam.horizon;
   const float s = rowScale[y];
-  gfx->writeFastHLine(0, y, screen::w, stripe ? groundB : groundA);
+  gfx->writeFastHLine(0, y, screen::w, C(stripe ? light.groundB : light.groundA));
   if (cross) gfx->writeFastHLine(0, y, screen::w, line);
   if (rows < 3) return;
   int w = max(1, (int)(s * 1.5f));
@@ -159,7 +160,8 @@ void gridRow(int y, bool stripe, bool cross) {
 // One row of the ground in the city, `pos` px into its block. Returns false where
 // a side street or a crosswalk is: there the road has no edges and no lane dashes.
 bool cityRow(int y, float pos, uint16_t road) {
-  const uint16_t plot = C(0x0f0320), walkA = C(0x2e1c48), walkB = C(0x241638), middle = C(0x1f7880), stripe = C(0xc9b8e8);
+  const city::Light &light = city::light();
+  const uint16_t plot = C(light.plot), middle = C(light.dashFar), stripe = C(light.crosswalk);
   const int xc = (int)rowX[y], rows = y - cam.horizon;
   const float px = cam.wide * rowScale[y];
   const int half = (int)(ROAD_HALF * px);
@@ -175,7 +177,7 @@ bool cityRow(int y, float pos, uint16_t road) {
   const int side = (int)(WALL * px) + 1;
   if (xc - side > 0) gfx->writeFastHLine(0, y, xc - side, plot);
   if (xc + side < screen::w) gfx->writeFastHLine(xc + side, y, screen::w - xc - side, plot);
-  gfx->writeFastHLine(xc - side, y, side * 2, detail && ((int)(pos * (1 / 30.0f)) & 1) ? walkB : walkA);
+  gfx->writeFastHLine(xc - side, y, side * 2, detail && ((int)(pos * (1 / 30.0f)) & 1) ? C(light.walkB) : C(light.walkA));
   if (rows < 8) return true;
   bool crosswalk = (pos > city::STREET + 5 && pos < city::STREET + 24) || (pos > city::BLOCK - 24 && pos < city::BLOCK - 5);
   if (!crosswalk) return true;
@@ -196,7 +198,8 @@ void drawRoad() {
     rowX[y] = screen::cx + X * cam.wide * rowScale[y];
   }
 
-  const uint16_t road = C(0x0a0014), edge = C(0xff3ea5), dash = C(0x3ef0ff), dashFar = C(0x1f7880);
+  const city::Light &light = city::light();
+  const uint16_t road = C(light.road), edge = C(light.edge), dash = C(light.dash), dashFar = C(light.dashFar);
   // Positions along the road, kept small and positive so no slow float modulo is needed per row.
   float gridPos = wrap(scroll, GRID * 2) + GRID * 2, dashPos = wrap(scroll, DASH) + DASH;
   float blockPos = wrap(scroll, city::BLOCK);
@@ -287,7 +290,7 @@ void rearCar(uint8_t type, uint8_t col, bool player, int cx, int by, float k, ui
 }
 
 void roadPalm(float x, float yb, float s, int side) {
-  uint16_t col = mix(0x5a1450, 0x2a0a4a, min(1.0f, s * 2.5f));
+  uint16_t col = mix(city::light().palmFar, city::light().palmNear, min(1.0f, s * 2.5f));
   if (s >= 0.28f) {
     palm(x, yb, side * 8 * s, 150 * s, col, 1.5f * s);
     return;
@@ -306,7 +309,7 @@ void lamp(float x, float yb, float s, int side) {
   gfx->fillRect((int)x - w / 2, top, w, h, pole);
   if (arm > 1) gfx->fillRect((int)(side > 0 ? x - arm : x), top, arm, w, pole);
   const int headW = max(1, (int)(9 * px));
-  gfx->fillRect((int)(x - side * arm - headW / 2), top + w, headW, max(1, (int)(3 * px)), C(0xfff0b8));
+  gfx->fillRect((int)(x - side * arm - headW / 2), top + w, headW, max(1, (int)(3 * px)), city::light().lampsOn ? C(0xfff0b8) : pole);
 }
 
 // ---------- houses ---------------------------------------------------------
@@ -352,11 +355,13 @@ void house(long block, int side, int lot, float near) {
   const float ta = a.y - h.height * a.px, tb = b.y - h.height * b.px;
 
   // Every color of this house, faded by its distance.
-  const uint32_t haze = 0x6a2474;
+  const city::Light &light = city::light();
+  const uint32_t haze = light.haze;
   const int fade = constrain((int)((far - 250) * (218 / (HOUSES_TO - 250))), 0, 218);   // of 256
   auto faded = [&](uint32_t c) { return C(blendRGB(c, haze, fade)); };
-  const uint32_t base = style.wall[(h.seed >> 8) & 3];
-  const uint16_t dark = faded(blendRGB(base, 0x000000, 140)), trim = faded(style.trim[(h.seed >> 10) % 3]);
+  const uint32_t base = blendRGB(style.wall[(h.seed >> 8) & 3], light.tint, light.tintBy);
+  const int litOf128 = style.lit + light.lit;
+  const uint16_t dark = faded(blendRGB(blendRGB(base, 0x000000, 140), light.glass, light.glassBy)), trim = faded(style.trim[(h.seed >> 10) % 3]);
   const uint16_t lit[3] = {faded(style.window[0]), faded(style.window[1]), faded(style.window[2])};
   const bool hasTrim = (h.seed >> 12) % style.trimOneIn == 0;
 
@@ -376,7 +381,7 @@ void house(long block, int side, int lot, float near) {
           const int wx = (int)(xa + side * (14 + i * city::DEPTH / city::END_BAYS) * a.px) - (side < 0 ? ww : 0);
           if (side > 0 ? wx >= screen::w : wx + ww < 0) break;
           const uint32_t r = city::windowAt(h, 256 + f * city::END_BAYS + i);
-          gfx->fillRect(wx, wy, ww, wh, (int)(r & 127) < style.lit ? lit[(r >> 7) % 3] : dark);
+          gfx->fillRect(wx, wy, ww, wh, (int)(r & 127) < litOf128 ? lit[(r >> 7) % 3] : dark);
         }
       }
       if (hasTrim) gfx->fillRect(x, y, w, max(1, (int)(3 * a.px)), trim);
@@ -407,7 +412,7 @@ void house(long block, int side, int lot, float near) {
         const int y = row >> 16;
         if (y + wh < 0) break;
         const uint32_t r = city::windowAt(h, f * city::BAYS + i);
-        gfx->fillRect(x, y, w, wh, (int)(r & 127) < style.lit ? lit[(r >> 7) % 3] : dark);
+        gfx->fillRect(x, y, w, wh, (int)(r & 127) < litOf128 ? lit[(r >> 7) % 3] : dark);
       }
       if (style.shops) gfx->fillRect(x, (int)(ground - 17 * px), w, max(1, (int)(15 * px)), faded(0xe09a6c));
     }

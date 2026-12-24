@@ -54,6 +54,7 @@
 // ---------- 3D view ---------------------------------------------------------
 #define VIEW_3D_DEFAULT  1        // view on the first start: 1 = chase camera (3D), 0 = top-down (2D)
 #define PLACE_DEFAULT    1        // where the 3D road runs: 0 = open highway, 1 = beach town, 2 = downtown
+#define TIME_DEFAULT     1        // time of day there: 0 = day, 1 = sunset, 2 = night
 #define SPEED_3D         2.0f     // the 3D road is this much faster and longer than the 2D one
 #define AHEAD_3D         600.0f   // how far ahead cars and coins appear in 3D (game px)
 #define CURVE_MAX        0.0016f  // how hard the 3D road bends (0 = straight)
