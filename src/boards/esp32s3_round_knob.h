@@ -7,6 +7,7 @@
 
 #define SCREEN_TURNS 0         // the view is picked with the knob
 #define STEERS_BY_TILT 0
+#define HAS_WORLD 0
 
 // ---------- Display pins ----------------------------------------------------
 #define TFT_CS    16           // the bus for the start commands

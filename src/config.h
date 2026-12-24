@@ -55,3 +55,9 @@
 #define SPEED_3D         2.0f     // the 3D road is this much faster and longer than the 2D one
 #define AHEAD_3D         600.0f   // how far ahead cars and coins appear in 3D (game px)
 #define CURVE_MAX        0.0016f  // how hard the 3D road bends (0 = straight)
+
+// ---------- Free city -------------------------------------------------------
+// Distances are in streets: 1 = the width of a street, from house to house.
+#define WORLD_FPS        30       // pictures per second
+#define WORLD_SPEED      0.58f    // your car, per second
+#define WORLD_SPEED_TURN 0.4f     // the same in a turn

@@ -1,0 +1,53 @@
+#pragma once
+// The free city mode: begin, one step, one picture. The rest of the game only
+// uses this file.
+#include "crashes.h"
+#include "canvas.h"
+#include "things.h"
+
+namespace world {
+
+bool byItself = true;   // nobody plays: the car drives by itself
+
+void reset() {          // a new game
+  startSky();
+  placeRoadside();
+  placeCar();
+}
+
+void init() {           // once, after the start
+  rndState = esp_random() | 1;
+  buildMap();
+  makeTables();
+  makePalm();
+  makeNearest();
+  reset();
+}
+
+void update(float dt, int clicks = 0) {
+  me.t += dt;
+  if (byItself) driveItself(dt);
+  else drivePlayer(dt, clicks);
+  me.x += cosf(me.h) * me.v * dt;
+  me.y += sinf(me.h) * me.v * dt;
+  moveFallen(dt);
+  bumps();
+  moveCamera(dt);
+}
+
+// Draws into a frame with one byte per pixel; `rgb` holds the colors. After that
+// menus can draw on top through `gfx`.
+void begin(uint8_t *frame) {
+  fb = frame;
+  gfx = &canvas;
+  colors();
+}
+void render(uint8_t *frame, bool hud) {
+  begin(frame);
+  placeEye();
+  drawColumns((uint32_t)(eye.x * 65536), (uint32_t)(eye.y * 65536), eye.C, eye.S, (int)lroundf(me.camH * 1024 / FULL_TURN) & 1023);
+  drawGround(eye.x, eye.y, eye.c, eye.s);
+  drawThings();
+}
+
+}  // namespace world

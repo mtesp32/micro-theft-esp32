@@ -5,6 +5,7 @@
 
 #define SCREEN_TURNS 0         // the view is picked with the knob
 #define STEERS_BY_TILT 0
+#define HAS_WORLD 1            // the free city mode
 
 // ---------- Display pins ----------------------------------------------------
 #define TFT_SCK   7
@@ -27,7 +28,14 @@ namespace board {
 
 Arduino_DataBus *bus = new Arduino_ESP32SPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI, GFX_NOT_DEFINED);
 Arduino_GFX *panel = display::create(bus, TFT_RST);
-Arduino_Canvas *canvas = new Arduino_Canvas(SCREEN_W, SCREEN_H, panel);   // full frame, sent once per frame
+
+// The full frame, sent once per frame. It has a fixed place in memory: next to
+// the city, the heap has no gap left that is large enough for it.
+alignas(4) uint16_t frame[SCREEN_W * SCREEN_H];
+struct Canvas : Arduino_Canvas {
+  Canvas() : Arduino_Canvas(SCREEN_W, SCREEN_H, panel) { _framebuffer = frame; }
+};
+Arduino_Canvas *canvas = new Canvas;
 
 void begin() {
   if (!canvas->begin(SPI_HZ) || !sender::begin({TFT_SCK, TFT_MOSI, TFT_CS, TFT_DC}, SPI_HZ)) Serial.println("display init failed");
@@ -48,6 +56,16 @@ void show() {   // there is one such frame, so it has to be out before the next 
   sender::send(canvas->getFramebuffer());
   sender::wait();
 }
+
+// The memory of one full frame is just enough for two small ones, with a byte per
+// pixel: the city draws one while the other is on its way to the display.
+int smallNow = 0;
+uint8_t *smallFrame() { return (uint8_t *)canvas->getFramebuffer() + smallNow * SCREEN_W * SCREEN_H; }
+void showSmall(const uint32_t *colors, const Sprite *over, int overX, int overY) {
+  sender::send(smallFrame(), colors, over, overX, overY);
+  smallNow ^= 1;
+}
+void waitForDisplay() { sender::wait(); }
 
 }  // namespace board
 

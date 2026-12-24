@@ -11,6 +11,7 @@
 
 #define SCREEN_TURNS 1          // how the board is held picks the view
 #define STEERS_BY_TILT 1
+#define HAS_WORLD 0
 
 // ---------- Display pins ----------------------------------------------------
 #define TFT_SCK   13

@@ -37,6 +37,9 @@
 #include "src/view3d.h"
 #include "src/menu.h"
 #include "src/mode.h"
+#if HAS_WORLD
+#include "src/world/world.h"
+#endif
 
 // ---------- Screens ---------------------------------------------------------
 Mode mode = Mode::Intro;
