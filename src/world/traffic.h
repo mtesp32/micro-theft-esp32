@@ -48,12 +48,14 @@ struct Ahead {
   }
 };
 const int SIGHT = 717;             // in 1/1024 cell
+bool peopleAhead(Ahead &a);        // people.h
 
 float clearAhead(float x, float y, float c, float s, const Body *self, const Body **by) {
   Ahead a = {x, y, c, s, (int)(x * 1024), (int)(y * 1024), 9};
   for (auto &b : bodies) if (b.mode && nearTo(b, a.ix, a.iy, SIGHT) && &b != self && a.look(b.x, b.y) && by) *by = &b;
   const bool playerNear = self && abs((int)(me.x * 1024) - a.ix) < SIGHT && abs((int)(me.y * 1024) - a.iy) < SIGHT;
   if (playerNear && a.look(me.x, me.y) && by) *by = nullptr;
+  if (peopleAhead(a) && by) *by = nullptr;
   return a.allowed;
 }
 

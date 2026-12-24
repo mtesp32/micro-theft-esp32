@@ -4,7 +4,7 @@ The pictures of the game are original and written in code, so there are no drawi
 
 ## Characters
 
-They are made for the free city mode, which is still being built. Until then, some of them show up in the loading pictures below.
+They walk around in the free city, and some of them show up in the loading pictures below.
 
 ![All 18 characters from the front](characters.png)
 

@@ -2,6 +2,7 @@
 // The free city mode: begin, one step, one picture. The rest of the game only
 // uses this file.
 #include "crashes.h"
+#include "people.h"
 #include "canvas.h"
 #include "things.h"
 
@@ -14,6 +15,7 @@ void reset() {          // a new game
   placeRoadside();
   placeCar();
   placeTraffic();
+  placePeople();
 }
 
 void init() {           // once, after the start
@@ -34,6 +36,7 @@ void update(float dt, int clicks = 0) {
   moveBodies(dt);
   moveFallen(dt);
   bumps();
+  movePeople(dt);
   moveCamera(dt);
 }
 

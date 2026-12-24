@@ -21,6 +21,7 @@ void makeNearest() {
     const int p = C_PINK + i;
     if (p != C_PALM && p != C_PALMF && p != C_POLE && p != C_LAMP) use(p, FIXED_COLORS[i]);
   }
+  for (int i = 0; i < P_COLORS; i++) use(P_SLOT[i], P_RGB[i]);
   for (int i = 0; i < 1024; i++) {
     const int r = (i >> 7) * 32 + 16, g = (i >> 3 & 15) * 16 + 8, b = (i & 7) * 32 + 16;
     int best = INT32_MAX;

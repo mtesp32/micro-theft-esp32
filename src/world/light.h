@@ -2,6 +2,7 @@
 // The light in the city. The picture has a table of 256 colors, and this file
 // fills it for the time of day.
 #include "base.h"
+#include "people_art.h"
 
 namespace world {
 
@@ -150,6 +151,7 @@ void colors() {
   rgb[C_PALMF] = c[L_PALMF];
   rgb[C_POLE] = c[L_POLE];
   rgb[C_LAMP] = c[L_LAMP];
+  for (int i = 0; i < P_COLORS; i++) rgb[P_SLOT[i]] = P_RGB[i];   // the characters use the free places between
 }
 
 }  // namespace world

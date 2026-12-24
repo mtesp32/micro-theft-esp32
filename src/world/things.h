@@ -2,8 +2,65 @@
 // Everything that stands or moves in the scene, drawn from far to near.
 #include "shapes.h"
 #include "traffic.h"
+#include "people.h"
 
 namespace world {
+
+// ---------- People ----------------------------------------------------------------------
+// A flat picture, seen from the front, the back or the side. Lying people are the
+// same picture turned by 90 degrees. k: px per cell, 24.8.
+HOT void drawPerson(const Person &p, int32_t x, int32_t z, int32_t k) {
+  const int base = HORIZON + (CAMH16 / 16 - (int)(p.up * 4096)) * F / z + 1, ground = groundRowAt(z) + 1, z8 = z >> 4;
+  const int high = max<int>(2, (k * 121 / 1000 + 128) >> 8), wide = max<int>(2, high * P_W / P_H);   // 0.121 cells high
+  const int sx = W / 2 + x * F / z;
+  const bool lies = p.mood == LIES;
+  int frame, flip = 0;
+  if (lies) {
+    frame = P_OUT;
+    flip = p.vx * eye.s - p.vy * eye.c > 0;
+  } else {   // where the person walks to, as the camera sees it
+    const P2 d = unit(p.dir);
+    const int32_t c = (int)d.x, s = (int)d.y, fz = c * eye.C + s * eye.S, fx = s * eye.C - c * eye.S;
+    const int32_t along = (fx >> 6) * (x >> 4) + (fz >> 6) * (z >> 4), across = (fx >> 6) * (z >> 4) - (fz >> 6) * (x >> 4);
+    const int step = p.mood == JUMPS ? 1 : (int)(p.walked * 40) & 3;   // a step is 1/40 cell
+    if (abs(along) >= abs(across)) {
+      frame = (along > 0 ? P_BACK : P_FRONT) + (step == 1 ? 1 : step == 3 ? 2 : 0);
+    } else {
+      frame = P_SIDE + (step & 1);
+      flip = across < 0;
+    }
+  }
+  const uint8_t *art = P_ART[p.who][frame], *pal = P_PAL[p.who];
+  const int w = lies ? high : wide, h = lies ? wide : high, x0 = sx - w / 2, y0 = base - h + (lies ? h / 6 : 0);
+  const int ya = max(0, y0), yb = min(H, y0 + h);
+  if (high > 7) {   // shadow
+    const int r = max(1, w * 3 / 8);
+    rect(sx - r, max(0, ground - 1), sx + r, ground + high / 14, C_BLACK, z8);
+  }
+  const int columns = lies ? P_H : P_W, rows = lies ? P_W : P_H;
+  const uint32_t stepU = (columns << 16) / w, stepV = (rows << 16) / h;
+  for (int i = 0; i < w; i++) {
+    const int X = x0 + i;
+    if (X < 0 || X >= W || wallZ[X] <= z8) continue;
+    int u = (i * stepU + stepU / 2) >> 16;
+    if (flip) u = columns - 1 - u;
+    uint32_t v = (ya - y0) * stepV + stepV / 2;
+    uint8_t *q = fb + ya * W + X;
+    for (int y = ya; y < yb; y++, q += W, v += stepV) {
+      const int a = lies ? v >> 16 : u, b = lies ? u : v >> 16;   // column and row in the picture
+      const int c = art[b * (P_W / 2) + a / 2] >> (a & 1) * 4 & 15;
+      if (c) *q = pal[c];
+    }
+  }
+  if (lies && p.up == 0 && high > 8) {   // stars turn around the head
+    static const int8_t OFF[9] = {-4, -3, -1, 2, 4, 4, 2, -1, -3};
+    const int hx = flip ? sx + w / 4 : sx - w / 4, phase = (int)(p.t * 9);
+    for (int s = 0; s < 3; s++) {
+      const int a = (phase + s * 3) % 9, px = hx + OFF[a] * high / 14, py = y0 - 3 + (a > 4 ? 1 : 0);
+      rect(px, py, px + 2, py + 2, C_YEL, z8);
+    }
+  }
+}
 
 // ---------- From far to near -------------------------------------------------------------
 enum Kind : uint8_t { T_PALM, T_LAMP, T_CAR, T_BODY, T_FALLEN, T_PERSON, T_COIN, T_DROP, T_ME };
@@ -68,6 +125,7 @@ HOT void drawThing(const Thing &t) {
   switch (t.kind) {
     case T_PALM: drawPalm(sx, base, k, z8, t.z > 8192 ? C_PALMF : C_PALM); break;
     case T_LAMP: drawLamp(sx, base, k, z8); break;
+    case T_PERSON: drawPerson(people[t.idx], t.x, t.z, k); break;
     case T_ME: drawCar(t.wx, t.wy, t.c, t.s, PAINTS[0], {braking}); break;
     default: drawOther(t, k, sx, base, z8);
   }
@@ -85,6 +143,7 @@ void drawThings() {
     const float mid = f.a > 0.5f ? 0.25f : 0;   // lying: its middle
     addThing((int32_t)((f.x + f.dx * mid) * 4096), (int32_t)((f.y + f.dy * mid) * 4096), T_FALLEN, i, 0, 0, 1000);
   }
+  for (int i = 0; i < WALKERS; i++) if (people[i].mood) addAt(people[i].x, people[i].y, T_PERSON, i);
   addThing((int32_t)(me.x * 4096), (int32_t)(me.y * 4096), T_ME, 0, (int)(cosf(me.h) * 16384), (int)(sinf(me.h) * 16384), 400);
   for (int i = 0; i < thingCount; i++) drawThing(things[farFirst[i]]);
 }
