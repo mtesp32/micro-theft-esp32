@@ -13,6 +13,7 @@
 #define TFT_DC    4
 #define TFT_RST   3
 #define SPI_HZ    80000000UL   // lower to 40000000UL if the picture shows noise
+#include "../displays/background_sender.h"
 
 // ---------- Rotary encoder --------------------------------------------------
 #define ENC_CLK   10
@@ -29,7 +30,7 @@ Arduino_GFX *panel = display::create(bus, TFT_RST);
 Arduino_Canvas *canvas = new Arduino_Canvas(SCREEN_W, SCREEN_H, panel);   // full frame, sent once per frame
 
 void begin() {
-  if (!canvas->begin(SPI_HZ)) Serial.println("display init failed");
+  if (!canvas->begin(SPI_HZ) || !sender::begin({TFT_SCK, TFT_MOSI, TFT_CS, TFT_DC}, SPI_HZ)) Serial.println("display init failed");
   canvas->fillScreen(0);
 
   knob::begin();
@@ -43,7 +44,10 @@ bool update(bool mayTurn) { return false; }   // nothing to read: the knob works
 int wantedLane() { return -1; }               // the knob steers by clicks
 int batteryPercent() { return -1; }           // no battery to measure
 
-void show() { canvas->flush(); }
+void show() {   // there is one such frame, so it has to be out before the next one is drawn
+  sender::send(canvas->getFramebuffer());
+  sender::wait();
+}
 
 }  // namespace board
 
