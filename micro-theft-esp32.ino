@@ -14,6 +14,7 @@
                2D, press to start. The choice is remembered. A board that
                can be held upright or lying picks 3D or 2D that way.
      city   -> drive wherever you like: turn to steer.
+               Press to pause: resume or exit to the menu.
      game   -> seen from behind the car (3D) or from above (2D).
                Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
@@ -77,6 +78,7 @@ void startCity() {
   world::reset();
   world::byItself = false;
 }
+void leaveCity() { world::reset(); }
 void showCity() {               // always at the same speed, so the drive looks smooth
   static uint32_t next = micros();
   const int32_t step = 1000000 / WORLD_FPS, left = next - micros();
@@ -94,6 +96,7 @@ void drawCity(bool) {}
 void updateCity(float, int) {}
 void cruiseCity(float) {}
 void startCity() {}
+void leaveCity() {}
 void showCity() {}
 #endif
 
@@ -156,6 +159,12 @@ void startRide() {
   if (ride == FREE_CITY) startCity();
   setMode(ride == FREE_CITY ? Mode::City : Mode::Play);
 }
+
+// ---------- Pause menus ---------------------------------------------------------
+const Sprite *const ROAD_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_RESTART, &SPR_PAUSE_EXIT};
+enum { ROAD_RESUME, ROAD_RESTART, ROAD_EXIT, ROAD_CHOICES };
+const Sprite *const CITY_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_EXIT};
+enum { CITY_RESUME, CITY_EXIT, CITY_CHOICES };
 
 // ---------- Frame counter ---------------------------------------------------
 int fps = 0;
@@ -260,17 +269,17 @@ void loop() {
       break;
     case Mode::Play:
       if (paused) {   // pause menu: resume, restart or exit
-        game::pauseChoice = wrapIndex(game::pauseChoice + clicks, 3);
-        if (press && game::pauseChoice == 2) { menu::reset(); setMode(Mode::Menu); break; }
-        if (press && game::pauseChoice == 1) setMode(Mode::Play);   // new run, same view
+        menu::choice = wrapIndex(menu::choice + clicks, ROAD_CHOICES);
+        if (press && menu::choice == ROAD_EXIT) { menu::reset(); setMode(Mode::Menu); break; }
+        if (press && menu::choice == ROAD_RESTART) setMode(Mode::Play);   // new run, same view
         else if (press) paused = false;
-        if (paused) { drawGame(ms, true); game::drawPaused(); break; }
+        if (paused) { drawGame(ms, true); menu::renderPause(ROAD_PAUSE, ROAD_CHOICES); break; }
         clicks = 0;   // the turn that picked the option must not steer
       } else if (press) {
         paused = true;
-        game::pauseChoice = 0;
+        menu::choice = ROAD_RESUME;
         drawGame(ms, true);
-        game::drawPaused();
+        menu::renderPause(ROAD_PAUSE, ROAD_CHOICES);
         break;
       }
       if (int lane = board::wantedLane(); lane >= 0) clicks = lane - game::lane;   // a board that steers by tilt
@@ -298,8 +307,23 @@ void loop() {
       }
       break;
     case Mode::City:
+      if (press) {
+        menu::choice = CITY_RESUME;
+        setMode(Mode::CityPaused);
+        clicks = 0;
+      }
       updateCity(dt, clicks);
       drawCity(true);
+      break;
+    case Mode::CityPaused:
+      menu::choice = wrapIndex(menu::choice + clicks, CITY_CHOICES);
+      drawCity(true);
+      menu::renderPause(CITY_PAUSE, CITY_CHOICES);
+      if (!press) break;
+      switch (menu::choice) {
+        case CITY_RESUME: setMode(Mode::City); break;
+        case CITY_EXIT: leaveCity(); menu::reset(); setMode(Mode::Menu); break;
+      }
       break;
   }
   if (SHOW_FPS) drawFps();

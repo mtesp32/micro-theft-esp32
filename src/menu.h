@@ -1,7 +1,7 @@
 #pragma once
-// Start menu over the moving intro scene, the How to play screen, the settings
-// and the panel of the view screen. Turn to choose, press to confirm. Every list goes around
-// at its ends.
+// Start menu, the How to play screen, the settings, the panel of the view screen
+// and the pause menu. Turn to choose, press to confirm. Every list goes around at
+// its ends. What runs behind them is drawn before, by the main file.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
@@ -159,6 +159,38 @@ void renderView(const Sprite &name, const Sprite &hint, float tm) {
   drawSprite(name, mid + L.nameY, L.nameX);
   drawSprite(hint, mid + L.hintY, L.hintX);
   if ((int)(tm * 2) % 2 == 0) drawSprite(SPR_PRESS_START, screen::h - L.pressUp);
+}
+
+// ---------- Pause menu --------------------------------------------------------
+// Drawn over the frozen game: a dark band across the middle of the screen with
+// the title and the choices. One entry per screen::Shape.
+struct PauseLayout {
+  int16_t bandW;             // 0 = across the whole screen
+  int16_t titleY, firstY;    // title and first choice, below the top of the band
+};
+const PauseLayout PAUSES[3] = {{0, 26, 62}, {0, 26, 62}, {150, 25, 57}};
+const int PAUSE_H = 62, PAUSE_GAP = 26;   // height of the band without its choices, and one choice
+
+int choice = 0;
+
+void renderPause(const Sprite *const *items, int count) {
+  const uint16_t pink = C(0xff3ea5);
+  const PauseLayout &L = PAUSES[screen::shape()];
+  const int cx = screen::cx, bw = L.bandW ? L.bandW : screen::w, bh = PAUSE_H + count * PAUSE_GAP;
+  const int x0 = cx - bw / 2, y0 = screen::cy - bh / 2;
+  gfx->fillRect(x0, y0, bw, bh, C(0x0a0014));
+  gfx->writeFastHLine(x0, y0, bw, pink);                        // pink lines where the band ends on the screen
+  gfx->writeFastHLine(x0, y0 + bh - 1, bw, pink);
+  if (L.bandW) {
+    gfx->fillRect(x0, y0, 1, bh, pink);
+    gfx->fillRect(x0 + bw - 1, y0, 1, bh, pink);
+  }
+  drawSprite(SPR_PAUSED, y0 + L.titleY);
+  for (int i = 0; i < count; i++) {
+    const int y = y0 + L.firstY + i * PAUSE_GAP;
+    if (i == choice) gfx->fillRoundRect(cx - 50, y - 11, 100, 22, 11, pink);
+    drawSprite(*items[i], y);
+  }
 }
 
 }  // namespace menu

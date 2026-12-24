@@ -27,7 +27,6 @@ float starIn, bonus;     // time to the next road star; short ring after picking
 bool bonusSuper;         // that ring is blue (super star) instead of white
 int lane, stars, coinCount;
 int endChoice = 0;       // end screen: 0 = retry, 1 = back to the menu
-int pauseChoice = 0;     // pause menu: 0 = resume, 1 = restart, 2 = exit to the menu
 bool firstPolice;      // the early police car has come
 float firstPoliceAt;   // when it comes this run (random)
 
@@ -441,37 +440,6 @@ void render(uint32_t ms, bool hud = true) {
   if (warn >= 0) sirenMarker(LANES[lane], ms);                 // police will take your lane
   else if (p && p->y > 205) sirenMarker(p->x, ms);              // police still below the screen
   if (hud) drawHud();
-}
-
-// Pause menu over the frozen game: turn to choose, press to confirm. A dark
-// band holds the title and the three choices. One entry per screen::Shape, rows
-// measured from the middle of the screen.
-struct PauseLayout {
-  int16_t bandW;             // 0 = across the whole screen
-  int16_t titleY, firstY;    // title, and the first of the three choices
-};
-const PauseLayout PAUSES[3] = {{0, -44, -8}, {0, -44, -8}, {150, -45, -13}};
-const int PAUSE_BAND_H = 140, PAUSE_GAP = 26;
-
-void drawPaused() {
-  const uint16_t pink = C(0xff3ea5);
-  const PauseLayout &L = PAUSES[screen::shape()];
-  const int cx = screen::cx, cy = screen::cy;
-  const int bw = L.bandW ? L.bandW : screen::w, x0 = cx - bw / 2, y0 = cy - PAUSE_BAND_H / 2;
-  gfx->fillRect(x0, y0, bw, PAUSE_BAND_H, C(0x0a0014));
-  gfx->writeFastHLine(x0, y0, bw, pink);                        // pink lines where the band ends on the screen
-  gfx->writeFastHLine(x0, y0 + PAUSE_BAND_H - 1, bw, pink);
-  if (L.bandW) {
-    gfx->fillRect(x0, y0, 1, PAUSE_BAND_H, pink);
-    gfx->fillRect(x0 + bw - 1, y0, 1, PAUSE_BAND_H, pink);
-  }
-  drawSprite(SPR_PAUSED, cy + L.titleY);
-  const Sprite *items[3] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_RESTART, &SPR_PAUSE_EXIT};
-  for (int i = 0; i < 3; i++) {
-    int y = cy + L.firstY + i * PAUSE_GAP;
-    if (i == pauseChoice) gfx->fillRoundRect(cx - 50, y - 11, 100, 22, 11, pink);
-    drawSprite(*items[i], y);
-  }
 }
 
 // Whole screen edge flashing red/blue, drawn over the frozen game.
