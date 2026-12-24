@@ -9,7 +9,8 @@ A tiny driving game for small ESP32 boards. It is built for a round 240×240 dis
 A fan-made, non-commercial project. It is not affiliated with any game series.
 
 - **Intro:** sunset, a moving grid and palm trees, then *press to start*.
-- **Menu:** turn the knob to choose *Play*, *How to play* or *Settings* and press to confirm. Settings have no options yet.
+- **Menu:** turn the knob to choose *Play*, *How to play* or *Settings* and press to confirm.
+- **Settings:** choose where the 3D road runs (highway, beach or city) and the time of day (day, sunset or night). Press to change a value. The road behind the menu shows it at once, and the game remembers it.
 - **View:** after *Play*, the empty road runs in the 3D or the 2D view. Turn the knob to switch and press to start. The game remembers your choice.
 - **Game:** turn the knob to change lanes and collect the gold coins. Hitting a car gives you a wanted star. A white star on the road takes one wanted star away, and the rarer blue star takes all of them. Police cars flash their lights, come from behind and take your lane, and traffic moves out of their way. If one hits you, you're caught. Press the knob to pause, then choose *Resume*, *Restart* or *Exit*.
 - **End:** caught by the police, or *wanted* after 5 stars. The screen shows your stars, your coins and how long you lasted. Turn to choose *Retry* or *Menu*.
@@ -103,7 +104,7 @@ Boards of this kind differ in their pins. Compare yours with [`src/boards/esp32s
 
 ## Tuning
 
-Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `PLACE_DEFAULT` sets where the 3D road runs: the open highway, a beach town or downtown. `TIME_DEFAULT` sets the time of day there: day, sunset or night. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. Set `SHOW_FPS` to `1` for a frame counter.
+Speed, traffic, police, coin, star and lane values are all in [`src/config.h`](src/config.h). `VIEW_3D_DEFAULT` picks the camera on the first start: `1` is the 3D chase view, `0` the 2D top-down view. `PLACE_DEFAULT` and `TIME_DEFAULT` are the place and the time of day until someone picks others in *Settings*. `SPEED_3D` and `CURVE_MAX` set how fast the 3D road is and how hard it bends. Set `SHOW_FPS` to `1` for a frame counter.
 
 Two values belong to the board and are in [`src/boards/esp32c3_round.h`](src/boards/esp32c3_round.h): if the picture shows noise, lower `SPI_HZ` to `40000000UL`, and if steering feels reversed, set `ENC_REVERSE` to `1`.
 

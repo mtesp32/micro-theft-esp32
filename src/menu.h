@@ -1,38 +1,26 @@
 #pragma once
-// Start menu over the moving intro scene, the How to play screen and the panel
-// of the view screen. Turn to choose, press to confirm. Every list goes around
+// Start menu over the moving intro scene, the How to play screen, the settings
+// and the panel of the view screen. Turn to choose, press to confirm. Every list goes around
 // at its ends.
 #include "config.h"
 #include "gfxutil.h"
 #include "sprites.h"
 #include "intro.h"
+#include "city.h"
 
 namespace menu {
 
 enum Item { PLAY, HOW_TO, SETTINGS, COUNT };
-enum Choice { NONE, START, SHOW_HOW_TO };
+enum Choice { NONE, START, SHOW_HOW_TO, SHOW_SETTINGS };
 
 int selected = PLAY;
-float soonUntil = 0;   // "Coming soon" note stays until this time
-float T = 0;
 
-void reset() {
-  selected = PLAY;
-  soonUntil = 0;
-  T = 0;
-}
+void reset() { selected = PLAY; }
 
-Choice update(float dt, int clicks, bool press) {
-  T += dt;
-  if (clicks) {
-    selected = wrapIndex(selected + clicks, COUNT);
-    soonUntil = 0;
-  }
+Choice update(int clicks, bool press) {
+  selected = wrapIndex(selected + clicks, COUNT);
   if (!press) return NONE;
-  if (selected == PLAY) return START;
-  if (selected == HOW_TO) return SHOW_HOW_TO;
-  soonUntil = T + MENU_SOON_SECONDS;   // settings have no options yet
-  return NONE;
+  return selected == PLAY ? START : selected == HOW_TO ? SHOW_HOW_TO : SHOW_SETTINGS;
 }
 
 // Start menu, one entry per screen shape (screen::Shape). All positions are
@@ -43,12 +31,11 @@ struct Layout {
   int16_t pillW, pillH;
   const Sprite *logo;        // small logo beside or above the list, or none
   int16_t logoX, logoY;
-  int16_t noteX, noteY;      // "Coming soon"
 };
 const Layout LAYOUTS[3] = {
-  {0, 0, 34, 144, 30, &SPR_LOGO_XXS, 0, -57, 0, 99},         // BIG: logo above the list
-  {0, 12, 32, 131, 28, &SPR_LOGO_S, 0, -60, 0, 105},         // PORTRAIT: logo above the list
-  {52, -35, 35, 130, 30, &SPR_LOGO_XS, -68, 0, -68, 53},     // LANDSCAPE: logo left of the list
+  {0, 0, 34, 144, 30, &SPR_LOGO_XXS, 0, -57},         // BIG: logo above the list
+  {0, 12, 32, 131, 28, &SPR_LOGO_S, 0, -60},         // PORTRAIT: logo above the list
+  {52, -35, 35, 130, 30, &SPR_LOGO_XS, -68, 0},     // LANDSCAPE: logo left of the list
 };
 
 // `battery` is the level in percent, or -1 on a board that has none to show.
@@ -68,10 +55,6 @@ void render(float dt, int battery) {
   if (battery >= 0) {   // top left corner; a round screen has none, so there it sits at the top
     if (screen::isRound) batteryIcon(cx - 11, 10, battery);
     else batteryIcon(5, 5, battery);
-  }
-  if (T < soonUntil) {
-    gfx->fillRoundRect(cx + L.noteX - 48, cy + L.noteY - 11, 96, 22, 11, black);
-    drawSprite(SPR_SOON, cy + L.noteY, L.noteX);
   }
 }
 
@@ -99,6 +82,56 @@ void renderHowTo() {
   drawSprite(SPR_MENU_HOWTO, titleY);
   gfx->drawFastHLine(screen::cx - 50, titleY + 18, 100, C(0xff3ea5));
   for (const HowLine *l = HOW_LINES[screen::shape()]; l->text; l++) drawSprite(*l->text, l->y, l->x);
+}
+
+// ---------- Settings ----------------------------------------------------------
+// The empty 3D road runs in the background, so every choice shows at once.
+// Press changes the value of the chosen line, or goes back on the last one.
+enum Setting { PLACE, TIME, BACK, SETTINGS_COUNT };
+enum Change { NOTHING, CHANGED, DONE };
+int setting = PLACE;
+
+const Sprite *const PLACE_NAMES[city::PLACES] = {&SPR_HIGHWAY, &SPR_BEACH, &SPR_CITY};
+const Sprite *const TIME_NAMES[city::TIMES] = {&SPR_DAY, &SPR_SUNSET, &SPR_NIGHT};
+
+void resetSettings() { setting = PLACE; }
+
+Change updateSettings(int clicks, bool press) {
+  setting = wrapIndex(setting + clicks, SETTINGS_COUNT);
+  if (!press) return NOTHING;
+  if (setting == BACK) return DONE;
+  if (setting == PLACE) city::place = wrapIndex(city::place + 1, city::PLACES);
+  else city::timeOfDay = wrapIndex(city::timeOfDay + 1, city::TIMES);
+  return CHANGED;
+}
+
+struct SettingsLayout {
+  int16_t up;             // middle of the last line, above the bottom edge
+  int16_t gap;            // from one line to the next
+  int16_t pillW, pillH;
+};
+const SettingsLayout SETTINGS_LAYOUTS[3] = {
+  {38, 28, 148, 24},      // BIG
+  {22, 28, 127, 24},      // PORTRAIT
+  {15, 26, 148, 23},      // LANDSCAPE
+};
+const int SETTING_INSET = 11;   // from the end of a pill to its text
+const int SETTING_EDGE = 4;     // the panel is this much larger than its lines
+
+void renderSettings() {
+  const SettingsLayout &L = SETTINGS_LAYOUTS[screen::shape()];
+  const Sprite *names[SETTINGS_COUNT] = {&SPR_SET_PLACE, &SPR_SET_TIME, &SPR_SET_BACK};
+  const Sprite *values[SETTINGS_COUNT] = {PLACE_NAMES[city::place], TIME_NAMES[city::timeOfDay], nullptr};
+  const int panelW = L.pillW + 2 * SETTING_EDGE, panelH = (SETTINGS_COUNT - 1) * L.gap + L.pillH + 2 * SETTING_EDGE;
+  gfx->fillRoundRect(screen::cx - panelW / 2, screen::h - L.up + L.pillH / 2 + SETTING_EDGE - panelH, panelW, panelH, L.pillH / 2 + SETTING_EDGE, C(0x0a0014));
+  for (int i = 0; i < SETTINGS_COUNT; i++) {
+    const int y = screen::h - L.up - (SETTINGS_COUNT - 1 - i) * L.gap;
+    if (i == setting) gfx->fillRoundRect(screen::cx - L.pillW / 2, y - L.pillH / 2, L.pillW, L.pillH, L.pillH / 2, C(0xff3ea5));
+    if (!values[i]) { drawSprite(*names[i], y); continue; }
+    const int end = L.pillW / 2 - SETTING_INSET;   // name on the left, value on the right
+    drawSprite(*names[i], y, names[i]->w / 2 - end);
+    drawSprite(*values[i], y, end - values[i]->w / 2);
+  }
 }
 
 // ---------- View screen ------------------------------------------------------

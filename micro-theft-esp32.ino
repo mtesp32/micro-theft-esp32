@@ -7,7 +7,8 @@
 
      intro  -> press to open the start menu
      menu   -> turn to choose Play, How to play or Settings, press to confirm
-               (settings have no options yet)
+     settings -> place (highway, beach, city) and time of day of the
+               3D road. Turn to choose a line, press to change it.
      view   -> after Play: the empty road in 3D or 2D. Turn to switch,
                press to start. The choice is remembered. A board that can
                be held upright or lying picks the view that way instead.
@@ -41,7 +42,7 @@ Mode mode = Mode::Intro;
 float modeT = 0;
 bool paused = false;     // press during the game toggles this
 Mode afterSiren = Mode::Wanted;   // end screen that follows the frozen, flashing last frame
-Preferences prefs;       // remembers the chosen view across restarts
+Preferences prefs;       // remembers the chosen view and the settings across restarts
 
 void setMode(Mode m) {
   mode = m;
@@ -49,7 +50,8 @@ void setMode(Mode m) {
   paused = false;
   game::endChoice = 0;
   if (m == Mode::Intro) intro::reset();
-  if (m == Mode::Play || m == Mode::View) game::reset();   // the view screen shows the empty road
+  if (m == Mode::Settings) menu::resetSettings();
+  if (m == Mode::Play || m == Mode::View || m == Mode::Settings) game::reset();   // the last two show the empty road
 }
 
 // The game through the chosen camera: chase view (3D) or top-down (2D).
@@ -82,9 +84,11 @@ void setup() {
   Serial.begin(115200);
   board::begin();
 
+  prefs.begin("mtesp32", false);
+  city::place = min<int>(prefs.getUChar("place", PLACE_DEFAULT), city::PLACES - 1);
+  city::timeOfDay = min<int>(prefs.getUChar("time", TIME_DEFAULT), city::TIMES - 1);
   intro::init();
   view3d::init();
-  prefs.begin("mtesp32", false);
   game::setView3d(prefs.getBool("view3d", VIEW_3D_DEFAULT));
   setMode(Mode::Intro);
 }
@@ -98,7 +102,7 @@ void loop() {
 
   // A board that can be turned may do so in the menus, never during a run:
   // the view stays the one that was picked.
-  bool mayTurn = mode == Mode::Intro || mode == Mode::Menu || mode == Mode::HowTo || mode == Mode::View;
+  bool mayTurn = mode == Mode::Intro || mode == Mode::Menu || mode == Mode::HowTo || mode == Mode::Settings || mode == Mode::View;
   if (board::update(mayTurn)) {
     intro::layout();
     view3d::layout();
@@ -113,9 +117,10 @@ void loop() {
       if (press) { menu::reset(); setMode(Mode::Menu); }
       break;
     case Mode::Menu:
-      switch (menu::update(dt, clicks, press)) {
+      switch (menu::update(clicks, press)) {
         case menu::START: setMode(Mode::View); break;
         case menu::SHOW_HOW_TO: setMode(Mode::HowTo); break;
+        case menu::SHOW_SETTINGS: setMode(Mode::Settings); break;
         default: break;
       }
       menu::render(dt, board::batteryPercent());
@@ -124,6 +129,19 @@ void loop() {
       menu::renderHowTo();
       if (press) setMode(Mode::Menu);   // keeps the menu selection
       break;
+    case Mode::Settings: {
+      menu::Change change = menu::updateSettings(clicks, press);
+      if (change == menu::DONE) { setMode(Mode::Menu); break; }   // keeps the menu selection
+      if (change == menu::CHANGED) {
+        view3d::layout();   // the sky depends on the time of day
+        prefs.putUChar("place", city::place);
+        prefs.putUChar("time", city::timeOfDay);
+      }
+      game::cruise(dt);
+      view3d::render(ms, false);
+      menu::renderSettings();
+      break;
+    }
     case Mode::View:
       if (SCREEN_TURNS) {   // lying on its side: from behind the car; upright: from above
         if (screen::lying != game::view3d) game::setView3d(screen::lying);
