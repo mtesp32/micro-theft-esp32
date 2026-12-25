@@ -5,7 +5,7 @@
 
 namespace world {
 
-enum Mode : uint8_t { NONE, LOOSE, DRIVES, CRASHED, PLAYER };
+enum Mode : uint8_t { NONE, LOOSE, DRIVES, CRASHED, CHASES, PLAYER };
 struct Body {
   float x, y, h, c, s;       // place, heading and its cosine and sine
   float vx, vy, w;           // sliding and spinning after a hit
@@ -17,6 +17,7 @@ struct Body {
   float wait, pushy;
   bool go, brake;            // go: may cross the intersection
   int ix, iy;                // the place in 1/1024 cell, for quick checks
+  float px, py, since;       // police: where it was a moment ago, to notice that it is stuck
 };
 const float CR = 0.062f, COFF = 0.045f;   // radius of the circles, and how far each is from the middle
 
@@ -34,6 +35,7 @@ inline bool touches(const Body &b, float x, float y, float r) {
 }
 
 void upset(Body &b) {   // a driver who was hit lets go of the wheel
+  if (b.mode == CHASES) b.v *= 0.35f;   // the police do not
   if (b.mode != DRIVES) return;
   b.vx += b.c * b.v;
   b.vy += b.s * b.v;

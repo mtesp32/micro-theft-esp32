@@ -3,8 +3,7 @@
 // uses this file.
 #include "crashes.h"
 #include "people.h"
-#include "canvas.h"
-#include "things.h"
+#include "hud.h"
 
 namespace world {
 
@@ -15,6 +14,7 @@ void reset() {          // a new game
   placeRoadside();
   placeCar();
   placeTraffic();
+  placePolice();
   placePeople();
 }
 
@@ -29,13 +29,20 @@ void init() {           // once, after the start
 
 void update(float dt, int clicks = 0) {
   me.t += dt;
+  if (caughtFor > 0) {  // everything stands still, only the message and the sky move
+    me.v = 0;
+    if ((caughtFor -= dt) <= 0) letGo();
+    return;
+  }
   if (byItself) driveItself(dt);
   else drivePlayer(dt, clicks);
   me.x += cosf(me.h) * me.v * dt;
   me.y += sinf(me.h) * me.v * dt;
+  movePolice(dt);
   moveBodies(dt);
   moveFallen(dt);
   bumps();
+  coolDown(dt);
   movePeople(dt);
   moveCamera(dt);
 }
@@ -53,6 +60,7 @@ void render(uint8_t *frame, bool hud) {
   drawColumns((uint32_t)(eye.x * 65536), (uint32_t)(eye.y * 65536), eye.C, eye.S, (int)lroundf(me.camH * 1024 / FULL_TURN) & 1023);
   drawGround(eye.x, eye.y, eye.c, eye.s);
   drawThings();
+  if (hud) drawHud();
 }
 
 }  // namespace world

@@ -6,7 +6,8 @@
 namespace world {
 
 const int TRAFFIC = WORLD_TRAFFIC, PUSHED = 8;     // driving, and parked cars that were pushed
-const int BODIES = TRAFFIC + PUSHED;
+const int COPS = 5, COPCAR = 5;                    // police cars at the same time; their paint
+const int COP0 = TRAFFIC + PUSHED, BODIES = COP0 + COPS;
 Body bodies[BODIES];
 const float CRUISE = 0.42f, CRUISE_TURN = 0.27f;   // cells per second
 
@@ -134,9 +135,18 @@ void passed(Body &b) {   // on to the next intersection
 }
 
 // ---------- Driving --------------------------------------------------------------------
+bool sirenNear(const Body &b) {
+  for (int i = COP0; i < BODIES; i++) if (bodies[i].mode == CHASES && nearTo(bodies[i], b.ix, b.iy, 900)) return true;
+  return false;
+}
+
 void driveTraffic(Body &b, float dt) {
-  const Way w = wayOn(b, 0.2f);
-  const float limit = w.turning ? CRUISE_TURN : CRUISE;
+  Way w = wayOn(b, 0.2f);
+  float limit = w.turning ? CRUISE_TURN : CRUISE;
+  if (!w.turning && sirenNear(b)) {   // to the side for the police
+    w.aimQ += 0.04f;
+    limit = 0.22f;
+  }
   const Body *other = nullptr;
   const float ahead = clearAhead(b.x, b.y, b.c, b.s, &b, &other);
   float want = min(limit, ahead);
@@ -248,6 +258,8 @@ int nearby(int reach, int most, int least) {
   return max(least, most * n / ((2 * reach + 1) * (2 * reach + 1)));
 }
 
+void chase(Body &b, float dt);     // police.h
+
 void moveBodies(float dt) {
   bool tried = false;   // at most one new car per picture
   const int cars = nearby(2, TRAFFIC, 6);
@@ -268,19 +280,20 @@ void moveBodies(float dt) {
       if (!b.mode) continue;
     } else if (!b.mode) {
       continue;
-    } else if (far > 8) {
+    } else if (i < COP0 && far > 8) {
       setBit(taken, b.key, false);
       b.mode = NONE;
       continue;
     }
     if (b.mode == DRIVES) driveTraffic(b, dt);
+    else if (b.mode == CHASES) chase(b, dt);
     const float slide = b.vx * b.vx + b.vy * b.vy;
     if (slide > 0) {
       const float v = sqrtf(slide), k = max(0.0f, 1 - 1.1f * dt / v);
       b.vx *= k;
       b.vy *= k;
     }
-    if (b.mode != DRIVES && b.w != 0) {
+    if (b.mode != DRIVES && b.mode != CHASES && b.w != 0) {
       const float d = 5 * dt;
       b.w = b.w > d ? b.w - d : b.w < -d ? b.w + d : 0;
     }

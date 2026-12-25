@@ -64,3 +64,8 @@
 #define WORLD_SPEED_TURN 0.4f     // the same in a turn
 #define WORLD_TRAFFIC    24       // cars that drive around you
 #define WORLD_PEOPLE     16       // people around you, fewer than there are characters
+#define WORLD_STAR_SECONDS   15.0f   // until one wanted star goes away
+#define WORLD_COP_EVERY      2.5f    // seconds between two new police cars
+#define WORLD_HOLD_SECONDS   1.4f    // standing next to a police car for this long = caught
+#define WORLD_HITS           3       // the police hit you this often = caught
+#define WORLD_CAUGHT_SECONDS 3.0f    // the message stays this long

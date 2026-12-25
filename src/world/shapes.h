@@ -114,6 +114,20 @@ HOT bool face(const CarView &o, const Face &v, uint8_t col, bool always = false)
   return area > 0;
 }
 
+// The lights on the roof of a police car, the farther one first.
+void drawRoofLights(const CarView &o, int fx, int fz, bool siren) {
+  for (int sd = 0; sd < 2; sd++) {
+    const bool left = (fz > 0) == (sd == 0) ? fx > 0 : fx <= 0;
+    const int8_t a = left ? -13 : 1, b = left ? -1 : 13;
+    const uint8_t col = !siren ? (left ? C_TAIL : C_BLUED) : left == blink() ? (left ? C_TAIL : C_SIREN) : C_BUMP;
+    const Face box[] = {
+      {{a, -5, 40}, {a, -12, 40}, {a, -12, 34}, {a, -5, 34}}, {{b, -12, 40}, {b, -5, 40}, {b, -5, 34}, {b, -12, 34}},
+      {{a, -12, 40}, {b, -12, 40}, {b, -12, 34}, {a, -12, 34}}, {{b, -5, 40}, {a, -5, 40}, {a, -5, 34}, {b, -5, 34}},
+      {{a, -5, 40}, {b, -5, 40}, {b, -12, 40}, {a, -12, 40}}};
+    for (auto &side : box) face(o, side, col);
+  }
+}
+
 // c, s: where the car points to, 2.14.
 struct CarLook { bool brakes, police, siren; };
 HOT void drawCar(int32_t wx, int32_t wy, int c, int s, const Paint &paint, const CarLook &look) {
@@ -134,9 +148,11 @@ HOT void drawCar(int32_t wx, int32_t wy, int c, int s, const Paint &paint, const
     CABIN[4] = {{{-14, 2, 34}, {-14, -18, 34}, {-18, -26, 22}, {-18, 14, 22}}, {{14, -18, 34}, {14, 2, 34}, {18, 14, 22}, {18, -26, 22}},
                 {{-14, -18, 34}, {14, -18, 34}, {18, -26, 22}, {-18, -26, 22}}, {{14, 2, 34}, {-14, 2, 34}, {-18, 14, 22}, {18, 14, 22}}},
     ROOF = {{-14, 2, 34}, {14, 2, 34}, {14, -18, 34}, {-14, -18, 34}};
+  static const Face BAND1 = {{-20, 34, 16}, {-20, -34, 16}, {-20, -34, 10}, {-20, 34, 10}}, BAND2 = {{20, -34, 16}, {20, 34, 16}, {20, 34, 10}, {20, -34, 10}};
   face(o, SHADOW, C_BLACK, true);
   for (int sd = -1; sd <= 1; sd += 2) {
     if (!face(o, sd < 0 ? LEFT : RIGHT, paint.side)) continue;
+    if (look.police) face(o, sd < 0 ? BAND1 : BAND2, C_SIREN, true);
     if (!close) continue;
     for (int a = -14; a <= 26; a += 40) {               // wheels
       const int8_t w = sd * 20, front = a, back = a - 12;
@@ -158,6 +174,7 @@ HOT void drawCar(int32_t wx, int32_t wy, int c, int s, const Paint &paint, const
   face(o, DECK, paint.body);
   for (auto &glass : CABIN) face(o, glass, C_GLASS);
   face(o, ROOF, paint.roof);
+  if (look.police) drawRoofLights(o, fx, fz, look.siren);
 }
 
 // ---------- Posts --------------------------------------------------------------------------

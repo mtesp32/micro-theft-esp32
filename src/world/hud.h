@@ -1,0 +1,66 @@
+#pragma once
+// What is drawn on top of the city while it is played.
+#include "../hud.h"
+#include "../sprites.h"
+#include "canvas.h"
+#include "things.h"
+
+namespace world {
+
+// Red and blue light at the edge of the screen, on the side a police car is. The
+// closer it is, the wider. Around the whole edge: about to be caught.
+void drawArc(int mid, int half, uint8_t col) {   // 256 = all around, 0 = up, then clockwise
+  static int8_t rim[256][2];
+  static bool made = false;
+  for (int i = 0; !made && i < 256; i++) {
+    rim[i][0] = (int8_t)lroundf(sinf(i * FULL_TURN / 256) * 116);
+    rim[i][1] = (int8_t)lroundf(-cosf(i * FULL_TURN / 256) * 116);
+  }
+  made = true;
+  for (int i = mid - half; i <= mid + half; i++) {
+    const int x = W / 2 + rim[i & 255][0], y = H / 2 + rim[i & 255][1];
+    rect(x - 2, y - 2, x + 3, y + 3, col, -1);
+  }
+}
+void drawSirens() {
+  const bool now = blink(), wasHit = copHits && hitLeft > HIT_EVERY - 1.2f;
+  if (caughtFor > 0 || held > 0.25f || wasHit) {
+    drawArc(64, 64, now ? C_TAIL : C_SIREN);
+    drawArc(192, 63, now ? C_SIREN : C_TAIL);
+  } else {
+    for (int i = COP0; i < BODIES; i++) if (bodies[i].mode == CHASES) {
+      const float dx = bodies[i].x - me.x, dy = bodies[i].y - me.y, d = sqrtf(dx * dx + dy * dy);
+      if (d >= 3) continue;
+      const int at = (int)((atan2f(dy, dx) - me.camH) * 256 / FULL_TURN) & 255;
+      drawArc(at, 4 + (int)((3 - d) * 6), now != (bool)(i & 1) ? C_TAIL : C_SIREN);
+    }
+  }
+  if (wasHit && caughtFor <= 0) drawSprite(copHits == 1 ? SPR_HIT_1 : SPR_HIT_2, 68);
+}
+
+void drawCaught() {        // a band across the middle
+  const int top = H / 2 - 28, high = 64;
+  const uint16_t edge = blink() ? C(0xff2a2a) : C(0x2f6bff);
+  gfx->fillRect(0, top, W, high, hud::EDGE);
+  gfx->fillRect(0, top, W, 2, edge);
+  gfx->fillRect(0, top + high - 2, W, 2, edge);
+  drawSprite(SPR_CITY_CAUGHT, top + 32);
+}
+
+void drawStars() {
+  for (int i = 0; i < MAX_STARS; i++) {
+    const bool on = i < stars, fresh = on && starNew > 0 && i >= starFrom;             // a new one is bigger and blinks
+    const bool going = i == stars - 1 && starLeft < 3 && ((int)(starLeft * 6) & 1);    // the next one to go blinks too
+    const bool white = fresh && ((int)(starNew * 10) & 1);
+    hud::drawStar(i, !on || going ? hud::STAR_OFF : white ? C(0xffffff) : hud::STAR_ON, fresh);
+  }
+}
+
+void drawHud() {
+  gfx = &canvas;
+  drawSirens();
+  drawStars();
+  if (caughtFor > 0) drawCaught();
+}
+
+}  // namespace world

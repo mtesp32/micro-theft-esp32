@@ -2,6 +2,7 @@
 // The driving game (rules and top-down view) and the two end screens.
 #include "config.h"
 #include "gfxutil.h"
+#include "hud.h"
 #include "sprites.h"
 
 namespace game {
@@ -267,7 +268,6 @@ Result update(float dt, int clicks) {
 
 // ---------- drawing --------------------------------------------------------
 const uint16_t RED = C(0xff2a40), BLUE = C(0x2a7aff);
-const uint16_t STAR_OFF = C(0x7d5fa0);   // empty wanted star
 const int FLASH_EDGE[3] = {6, 4, 4}, SIREN_EDGE[3] = {16, 10, 10};   // bands along the screen edge, per screen::Shape
 
 // Game px to screen px, across the road, in the top-down view.
@@ -340,13 +340,6 @@ void drawPlayer(int x, int y) {
   lights(x, y, 17);
 }
 
-// A spinning gold coin. `spin` 0..1 is how far it is turned (1 = facing you).
-void drawCoin(int x, int y, float r, float spin) {
-  int ry = max(1, (int)(r + 0.5f)), rx = max(1, (int)(r * (0.3f + 0.7f * spin) + 0.5f));
-  gfx->fillEllipse(x, y, rx, ry, C(0xc98a00));
-  if (rx > 2 && ry > 2) gfx->fillEllipse(x, y, rx - 2, ry - 2, C(0xffd84a));
-  if (rx > 4) gfx->fillRect(x - 1, y - ry / 2, 2, ry, C(0xc98a00));
-}
 float coinSpin(uint32_t ms, float phase) { return fabsf(cosf(ms * 0.006f + phase)); }
 
 // A star lying on the road: white, or blue with a white heart for the super star.
@@ -359,40 +352,26 @@ void drawRoadStar(int x, int y, float r, bool super) {
 
 // Any pickup in the top-down view or as a flat picture.
 void drawPickup(const Coin &c, int x, int y, float r, uint32_t ms) {
-  if (c.kind == PICK_COIN) drawCoin(x, y, r, coinSpin(ms, c.x * 0.2f));
+  if (c.kind == PICK_COIN) hud::drawCoin(x, y, r, coinSpin(ms, c.x * 0.2f));
   else drawRoadStar(x, y, r * 1.4f, c.kind == PICK_SUPER);
 }
 
-// Wanted stars on the left, coins on the right, in one row at the top, and the
-// ring after a crash or a pickup. Shared by every view. A round screen is narrow
-// at the top, so there the row sits lower and further in. `plates` puts a dark
-// plate behind both, for a view that is busy up there.
-const int HUD_Y = 12, HUD_INSET = 5, HUD_Y_ROUND = 34, HUD_INSET_ROUND = 52;
-const int HUD_STAR_R = 6, HUD_STAR_GAP = 16;
-
+// Wanted stars, coins, and the ring after a crash or a pickup. Shared by both
+// views. `plates` puts a dark plate behind stars and coins, for a view that is
+// busy up there.
 const int HUD_PLATE_H = 20;
 
 void drawHud(bool plates = false) {
-  const int y = screen::isRound ? HUD_Y_ROUND : HUD_Y, inset = screen::isRound ? HUD_INSET_ROUND : HUD_INSET;
-  char buf[8];
-  snprintf(buf, sizeof buf, "%d", coinCount);
-  const int coinsW = 18 + (int)strlen(buf) * 12;
-  int x = screen::w - inset - coinsW;   // the coin and its number end at the inset
   if (plates) {
-    const int top = y - HUD_PLATE_H / 2, r = HUD_PLATE_H / 2;
-    gfx->fillRoundRect(inset - 3, top, MAX_STARS * HUD_STAR_GAP + 4, HUD_PLATE_H, r, C(0x0a0014));
-    gfx->fillRoundRect(x - 4, top, coinsW + 7, HUD_PLATE_H, r, C(0x0a0014));
+    const int top = hud::row() - HUD_PLATE_H / 2, r = HUD_PLATE_H / 2;
+    char number[8];
+    snprintf(number, sizeof number, "%d", coinCount);
+    const int coinsW = hud::coinsWidth(number);
+    gfx->fillRoundRect(hud::inset() - 3, top, MAX_STARS * hud::STAR_GAP + 4, HUD_PLATE_H, r, hud::EDGE);
+    gfx->fillRoundRect(screen::w - hud::inset() - coinsW - 4, top, coinsW + 7, HUD_PLATE_H, r, hud::EDGE);
   }
-  for (int i = 0; i < MAX_STARS; i++)
-    outlinedStar(inset + HUD_STAR_R + 1 + i * HUD_STAR_GAP, y, HUD_STAR_R, i < stars ? C(0xffe066) : STAR_OFF, C(0x0a0014));
-  drawCoin(x + 7, y, coinPop > 0 ? 8 : 6, 1);
-  gfx->setTextSize(2);
-  gfx->setTextColor(C(0x0a0014));
-  gfx->setCursor(x + 19, y - 6);
-  gfx->print(buf);
-  gfx->setTextColor(C(0xffe066));
-  gfx->setCursor(x + 18, y - 7);
-  gfx->print(buf);
+  for (int i = 0; i < MAX_STARS; i++) hud::drawStar(i, i < stars ? hud::STAR_ON : hud::STAR_OFF);
+  hud::drawCoins(coinCount, coinPop > 0);
   const int edge = FLASH_EDGE[screen::shape()];
   if (flash > 0) edgeGlow(edge, RED);
   else if (bonus > 0) edgeGlow(edge, bonusSuper ? C(0x7fd4ff) : C(0xffffff));
@@ -468,17 +447,12 @@ void renderEnd(float tm, const Sprite &title, const Sprite &reason) {
   drawSprite(title, cy + L.titleY);
   for (int i = 0; i < MAX_STARS; i++) {
     bool on = i < stars && tm > i * 0.12f;
-    outlinedStar(cx + (i - 2) * L.starGap, cy + L.starY, L.starR, on ? C(0xffe066) : STAR_OFF, C(0x0a0014));
+    outlinedStar(cx + (i - 2) * L.starGap, cy + L.starY, L.starR, on ? hud::STAR_ON : hud::STAR_OFF, hud::EDGE);
   }
   drawSprite(reason, cy + L.reasonY);
   char buf[24];
   snprintf(buf, sizeof buf, "%d  %d s", coinCount, (int)t);
-  int w = 18 + (int)strlen(buf) * 12, x = cx - w / 2;
-  drawCoin(x + 7, cy + L.statY, 6, 1);
-  gfx->setTextSize(2);
-  gfx->setTextColor(C(0xffe066));
-  gfx->setCursor(x + 18, cy + L.statY - 7);
-  gfx->print(buf);
+  hud::drawCoins(buf, cx - hud::coinsWidth(buf) / 2, cy + L.statY);
   if (tm > 0.6f) {   // turn to choose, press to confirm
     gfx->fillRoundRect(cx + (endChoice == 0 ? -67 : 3), cy + L.buttonY - 11, 64, 22, 11, C(0xff3ea5));
     drawSprite(SPR_END_RETRY, cy + L.buttonY, -35);

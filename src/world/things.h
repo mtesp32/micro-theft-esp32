@@ -107,12 +107,17 @@ void addRoadside() {   // what stands and lies around a point ahead of the camer
 void drawOther(const Thing &t, int32_t k, int sx, int base, int z8) {
   const Body *b = t.kind == T_BODY ? &bodies[t.idx] : nullptr;
   const Paint &paint = PAINTS[b ? b->paint : t.idx];
+  const bool police = b && b->paint == COPCAR, siren = police && b->mode == CHASES;
   if (k >= 8500) {
-    drawCar(t.wx, t.wy, t.c, t.s, paint, {b && b->mode == DRIVES && b->brake});
+    drawCar(t.wx, t.wy, t.c, t.s, paint, {b && b->mode == DRIVES && b->brake, police, siren});
     return;
   }
   const int half = max<int>(1, k * 18 >> 16), top = base - (k * 26 >> 16) - 1;
   rect(sx - half, top, sx + half + 1, base, paint.body, z8);
+  if (siren) {
+    const bool left = blink();
+    rect(left ? sx - half : sx, top - 2, left ? sx + 1 : sx + half + 1, top, left ? C_TAIL : C_SIREN, z8);
+  }
 }
 
 HOT void drawThing(const Thing &t) {

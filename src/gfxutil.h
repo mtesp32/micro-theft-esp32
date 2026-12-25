@@ -131,11 +131,15 @@ inline void topPalm(float cx, float cy, uint16_t col, uint16_t dot) {
 }
 
 inline void star(float cx, float cy, float r, uint16_t col) {
+  // The directions of the ten corners, worked out before: a row of stars is drawn
+  // in every frame, also on chips without float hardware.
+  static const float DX[10] = {0, 0.5878f, 0.9511f, 0.9511f, 0.5878f, 0, -0.5878f, -0.9511f, -0.9511f, -0.5878f};
+  static const float DY[10] = {-1, -0.8090f, -0.3090f, 0.3090f, 0.8090f, 1, 0.8090f, 0.3090f, -0.3090f, -0.8090f};
   float px[10], py[10];
   for (int i = 0; i < 10; i++) {
-    float a = -HALF_PI + i * PI / 5, q = (i % 2) ? r * 0.45f : r;
-    px[i] = cx + cosf(a) * q;
-    py[i] = cy + sinf(a) * q;
+    float q = (i % 2) ? r * 0.45f : r;
+    px[i] = cx + DX[i] * q;
+    py[i] = cy + DY[i] * q;
   }
   for (int i = 0; i < 10; i++) {
     int j = (i + 1) % 10;

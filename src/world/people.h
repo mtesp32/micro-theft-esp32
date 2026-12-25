@@ -1,7 +1,7 @@
 #pragma once
 // People. They walk from corner to corner: along the sidewalks, and over the
 // street only on the crosswalks. All of them are near the player.
-#include "traffic.h"
+#include "police.h"
 #include "people_art.h"
 
 namespace world {
@@ -23,6 +23,7 @@ struct Person {
 const int WALKERS = WORLD_PEOPLE;
 Person people[WALKERS];
 inline bool isFast(int who) { return who == P_JOGGER || who == P_SKATER; }
+inline bool isPolice(int who) { return who == P_POLICE1 || who == P_POLICE2; }
 
 bool onRoad(float x, float y) {
   const int cx = (int)floorf(x), cy = (int)floorf(y), kind = cellAt(cx, cy);
@@ -227,6 +228,7 @@ void hitByCar(Person &p, const Threat &t) {
       if (t.shut(p, s * 0.3f)) s = -s;
       knock(p, t.c * me.v - t.s * s, t.s * me.v + t.c * s);
       me.v *= 0.9f;
+      addStars(isPolice(p.who) ? 2 : 1);
       return;
     }
     const float d = max(0.01f, sqrtf(t.rx * t.rx + t.ry * t.ry)), qx = p.x + t.rx / d * 0.01f, qy = p.y + t.ry / d * 0.01f;

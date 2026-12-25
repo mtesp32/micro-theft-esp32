@@ -4,6 +4,8 @@
 
 namespace world {
 
+void policeHit();       // police.h
+
 void bumps() {
   Body p = {};   // the player's car
   p.mode = PLAYER;
@@ -24,11 +26,11 @@ void bumps() {
   for (int i = 0; i < BODIES; i++) {
     Body &b = bodies[i];
     if (!b.mode) continue;
-    if (nearTo(b, mex, mey, REACH)) collide(p, b, 0.4f, true);
+    if (nearTo(b, mex, mey, REACH) && collide(p, b, 0.4f, true) && b.mode == CHASES) policeHit();
     for (int j = i + 1; j < BODIES; j++)
       if (bodies[j].mode && nearTo(bodies[j], b.ix, b.iy, REACH)) collide(b, bodies[j], 0.5f, true);
     const int bx = (int)floorf(b.x), by = (int)floorf(b.y);
-    if (b.vx != 0 || b.vy != 0 || b.pushy > 0 || cellAt(bx, by) >= PLOT) {
+    if (b.vx != 0 || b.vy != 0 || b.pushy > 0 || b.mode == CHASES || cellAt(bx, by) >= PLOT) {
       hitRoadside(b, bx, by);
       outOfHouses(b);
       outOfWater(b);
@@ -47,6 +49,8 @@ void bumps() {
   } else {
     p.x = floorf(p.x / PERIOD + 0.375f) * PERIOD + 0.5f;        // cannot happen; the middle of the next street
   }
+  // At a wall the police car has to give way.
+  for (int i = COP0; i < BODIES; i++) if (bodies[i].mode && nearTo(bodies[i], mex, mey, REACH)) collide(p, bodies[i], 0, false);
   me.x = p.x;
   me.y = p.y;
   me.v = constrain(me.v, -cap, cap);
