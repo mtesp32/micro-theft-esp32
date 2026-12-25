@@ -66,7 +66,7 @@ struct HowLine { const Sprite *text; int16_t x, y; };
 const Sprite &HOW_STEER = STEERS_BY_TILT ? SPR_HOW_TILT : SPR_HOW1;   // the board says how it steers
 const HowLine HOW_BIG[] = {
   {&HOW_STEER, 0, 82}, {&SPR_HOW2, 0, 98}, {&SPR_HOW_COINS, 0, 118}, {&SPR_HOW_STARS, 0, 134},
-  {&SPR_HOW3, 0, 154}, {&SPR_HOW4, 0, 170}, {&SPR_HOW5, 0, 186}, {&SPR_BACK, 0, 210}, {nullptr, 0, 0}};
+  {&SPR_HOW3, 0, 154}, {&SPR_HOW4, 0, 170}, {&SPR_HOW5, 0, 186}, {HAS_WORLD ? &SPR_HOW_PAGES : &SPR_BACK, 0, 210}, {nullptr, 0, 0}};
 const HowLine HOW_PORTRAIT[] = {
   {&HOW_STEER, 0, 60}, {&SPR_HOW2, 0, 76}, {&SPR_HOW_COINS, 0, 98}, {&SPR_HOW_STARS_A, 0, 114}, {&SPR_HOW_STARS_B, 0, 130},
   {&SPR_HOW3, 0, 152}, {&SPR_HOW4, 0, 168}, {&SPR_HOW5, 0, 184}, {&SPR_BACK, 0, 218}, {nullptr, 0, 0}};
@@ -76,12 +76,17 @@ const HowLine HOW_LANDSCAPE[] = {
 const HowLine *const HOW_LINES[3] = {HOW_BIG, HOW_PORTRAIT, HOW_LANDSCAPE};
 const int16_t HOW_TITLE_Y[3] = {50, 22, 13};   // the line under the title follows 18 rows below
 
-void renderHowTo() {
+// The free city has a page of its own; turning shows the other one.
+const HowLine HOW_WORLD[] = {
+  {&SPR_HOW_DRIVE, 0, 82}, {&SPR_HOW2, 0, 98}, {&SPR_HOW_COINS, 0, 118}, {&SPR_HOW_DROP, 0, 134},
+  {&SPR_HOW_PERSON, 0, 154}, {&SPR_HOW_COPS, 0, 170}, {&SPR_HOW_HITS, 0, 186}, {&SPR_HOW_PAGES, 0, 210}, {nullptr, 0, 0}};
+
+void renderHowTo(bool world) {
   gfx->fillScreen(C(0x14002e));
   const int titleY = HOW_TITLE_Y[screen::shape()];
-  drawSprite(SPR_MENU_HOWTO, titleY);
+  drawSprite(HAS_WORLD ? (world ? SPR_HOW_CITY : SPR_HOW_ROAD) : SPR_MENU_HOWTO, titleY);
   gfx->drawFastHLine(screen::cx - 50, titleY + 18, 100, C(0xff3ea5));
-  for (const HowLine *l = HOW_LINES[screen::shape()]; l->text; l++) drawSprite(*l->text, l->y, l->x);
+  for (const HowLine *l = world ? HOW_WORLD : HOW_LINES[screen::shape()]; l->text; l++) drawSprite(*l->text, l->y, l->x);
 }
 
 // ---------- Settings ----------------------------------------------------------

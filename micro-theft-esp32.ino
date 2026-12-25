@@ -56,6 +56,7 @@ Preferences prefs;       // remembers the chosen view and the settings across re
 const Ride FIRST_RIDE = HAS_WORLD ? FREE_CITY : ROAD_3D;   // the first one this board has
 int ride = FIRST_RIDE;   // what Play starts
 Mode settingsFrom = Mode::Menu;   // where the settings were opened: the menu or a paused game
+bool howCity = false;    // How to play shows the page of the free city
 
 // ---------- The free city ----------------------------------------------------
 // It draws into smaller frames, which share the memory of the frame that
@@ -181,6 +182,7 @@ void setMode(Mode m) {
   game::endChoice = 0;
   if (m == Mode::Intro) intro::reset();
   if (m == Mode::View || (m == Mode::Settings && settingsFrom == Mode::Menu)) wakeCity();
+  if (m == Mode::HowTo) howCity = HAS_WORLD;
   if (m == Mode::Loading) loading::next();
   if (m == Mode::Play || m == Mode::View || m == Mode::Settings) game::reset();   // the last two show the empty road
 }
@@ -311,7 +313,8 @@ void loop() {
       break;
     case Mode::HowTo:
       fullFrame();
-      menu::renderHowTo();
+      if (HAS_WORLD && clicks % 2) howCity = !howCity;   // two pages: every step switches
+      menu::renderHowTo(howCity);
       if (press) setMode(Mode::Menu);   // keeps the menu selection
       break;
     case Mode::Settings: {
