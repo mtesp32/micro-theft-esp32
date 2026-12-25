@@ -7,14 +7,15 @@
 
      intro  -> press to open the start menu
      menu   -> turn to choose Play, How to play or Settings, press to confirm
-     settings -> place (highway, beach, city) and time of day of the
-               3D road. Turn to choose a line, press to change it.
+     settings -> time of day and place of the road; with the free city also
+               time speed, clock, weather and map. Turn to choose a line,
+               press to change it.
      view   -> after Play: what will be played runs behind a small panel.
                Turn to switch between the free city and the road in 3D or
                2D, press to start. The choice is remembered. A board that
                can be held upright or lying picks 3D or 2D that way.
      city   -> drive wherever you like: turn to steer.
-               Press to pause: resume, open the map or exit to the menu.
+               Press to pause: resume, map, settings or exit to the menu.
      game   -> seen from behind the car (3D) or from above (2D).
                Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
@@ -42,6 +43,7 @@
 #include "src/mode.h"
 #if HAS_WORLD
 #include "src/world/world.h"
+#include "src/world/settings.h"
 #endif
 
 // ---------- Screens ---------------------------------------------------------
@@ -52,6 +54,7 @@ Mode afterSiren = Mode::Wanted;   // end screen that follows the frozen, flashin
 Preferences prefs;       // remembers the chosen view and the settings across restarts
 const Ride FIRST_RIDE = HAS_WORLD ? FREE_CITY : ROAD_3D;   // the first one this board has
 int ride = FIRST_RIDE;   // what Play starts
+Mode settingsFrom = Mode::Menu;   // where the settings were opened: the menu or a paused game
 
 // ---------- The free city ----------------------------------------------------
 // It draws into smaller frames, which share the memory of the frame that
@@ -158,7 +161,6 @@ void setMode(Mode m) {
   paused = false;
   game::endChoice = 0;
   if (m == Mode::Intro) intro::reset();
-  if (m == Mode::Settings) menu::resetSettings();
   if (m == Mode::Loading) loading::next();
   if (m == Mode::Play || m == Mode::View || m == Mode::Settings) game::reset();   // the last two show the empty road
 }
@@ -170,8 +172,55 @@ void startRide() {
 // ---------- Pause menus ---------------------------------------------------------
 const Sprite *const ROAD_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_RESTART, &SPR_PAUSE_EXIT};
 enum { ROAD_RESUME, ROAD_RESTART, ROAD_EXIT, ROAD_CHOICES };
-const Sprite *const CITY_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_MAP, &SPR_PAUSE_EXIT};
-enum { CITY_RESUME, CITY_MAP, CITY_EXIT, CITY_CHOICES };
+const Sprite *const CITY_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_MAP, &SPR_PAUSE_SETTINGS, &SPR_PAUSE_EXIT};
+enum { CITY_RESUME, CITY_MAP, CITY_SETTINGS, CITY_EXIT, CITY_CHOICES };
+
+// ---------- Settings --------------------------------------------------------------
+// Both kinds of boards have the same screen, with different lists of lines.
+#if HAS_WORLD
+void openSettings(Mode from) {
+  settingsFrom = from;
+  if (from == Mode::Menu) menu::openSettings(world::SETTINGS);
+  else menu::openSettings(world::PAUSE_SETTINGS);
+  setMode(Mode::Settings);
+}
+void loadSettings() {
+  uint8_t stored[world::KEPT_COUNT];
+  world::loadSettings(stored, prefs.getBytes("city", stored, sizeof stored));
+}
+void applySettings() {
+  world::applySettings();
+  uint8_t stored[world::KEPT_COUNT];
+  world::storeSettings(stored);
+  prefs.putBytes("city", stored, sizeof stored);
+}
+void drawCitySettings(float dt) {
+  const bool waiting = settingsFrom == Mode::CityPaused;   // the paused game stands still
+  if (!waiting) cruiseCity(dt);
+  drawCity(waiting || world::showClock);
+}
+#else
+void openSettings(Mode from) {
+  settingsFrom = from;
+  menu::openSettings(menu::ROAD_SETTINGS);
+  setMode(Mode::Settings);
+}
+void loadSettings() { city::timeOfDay = min<int>(prefs.getUChar("time", TIME_DEFAULT), city::TIMES - 1); }
+void applySettings() { prefs.putUChar("time", city::timeOfDay); }
+void drawCitySettings(float) {}
+#endif
+
+// What the chosen line changes, behind the list.
+void drawSettings(float dt, uint32_t ms) {
+  if (HAS_WORLD && menu::lines[menu::setting].value != &city::place) {
+    drawCitySettings(dt);
+  } else {   // only the road runs through the chosen place
+    fullFrame();
+    game::cruise(dt);
+    view3d::render(ms, false);
+  }
+  menu::renderSettings();
+}
 
 // ---------- Frame counter ---------------------------------------------------
 int fps = 0;
@@ -199,7 +248,7 @@ void setup() {
 
   prefs.begin("mtesp32", false);
   city::place = min<int>(prefs.getUChar("place", PLACE_DEFAULT), city::PLACES - 1);
-  city::timeOfDay = min<int>(prefs.getUChar("time", TIME_DEFAULT), city::TIMES - 1);
+  loadSettings();
   intro::init();
   view3d::init();
   beginCity();
@@ -234,7 +283,7 @@ void loop() {
       switch (menu::update(clicks, press)) {
         case menu::START: setMode(Mode::View); break;
         case menu::SHOW_HOW_TO: setMode(Mode::HowTo); break;
-        case menu::SHOW_SETTINGS: setMode(Mode::Settings); break;
+        case menu::SHOW_SETTINGS: openSettings(Mode::Menu); break;
         default: break;
       }
       fullFrame();
@@ -247,16 +296,13 @@ void loop() {
       break;
     case Mode::Settings: {
       menu::Change change = menu::updateSettings(clicks, press);
-      if (change == menu::DONE) { setMode(Mode::Menu); break; }   // keeps the menu selection
+      if (change == menu::DONE) { setMode(settingsFrom); break; }   // keeps the selection there
       if (change == menu::CHANGED) {
-        view3d::layout();   // the sky depends on the time of day
+        applySettings();
         prefs.putUChar("place", city::place);
-        prefs.putUChar("time", city::timeOfDay);
+        view3d::layout();   // the sky depends on the time of day
       }
-      fullFrame();
-      game::cruise(dt);
-      view3d::render(ms, false);
-      menu::renderSettings();
+      drawSettings(dt, ms);
       break;
     }
     case Mode::View:
@@ -330,6 +376,7 @@ void loop() {
       switch (menu::choice) {
         case CITY_RESUME: setMode(Mode::City); break;
         case CITY_MAP: openCityMap(); setMode(Mode::CityMap); break;
+        case CITY_SETTINGS: openSettings(Mode::CityPaused); break;
         case CITY_EXIT: leaveCity(); menu::reset(); setMode(Mode::Menu); break;
       }
       break;

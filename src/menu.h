@@ -85,23 +85,37 @@ void renderHowTo() {
 }
 
 // ---------- Settings ----------------------------------------------------------
-// The empty 3D road runs in the background, so every choice shows at once.
-// Press changes the value of the chosen line, or goes back on the last one.
-enum Setting { PLACE, TIME, BACK, SETTINGS_COUNT };
+// A list of lines, each with a value that a press changes. The scene behind it
+// shows every choice at once. A mode with other settings opens its own list.
+struct Line {
+  const Sprite *name;
+  uint8_t *value;                // null: this line goes back
+  const Sprite *const *names;    // one for each value
+  uint8_t count;
+};
 enum Change { NOTHING, CHANGED, DONE };
-int setting = PLACE;
 
 const Sprite *const PLACE_NAMES[city::PLACES] = {&SPR_HIGHWAY, &SPR_BEACH, &SPR_CITY};
 const Sprite *const TIME_NAMES[city::TIMES] = {&SPR_DAY, &SPR_SUNSET, &SPR_NIGHT};
+const Line PLACE = {&SPR_SET_PLACE, &city::place, PLACE_NAMES, city::PLACES};
+const Line GO_BACK = {&SPR_SET_BACK, nullptr, nullptr, 0};
+const Line ROAD_SETTINGS[] = {PLACE, {&SPR_SET_TIME, &city::timeOfDay, TIME_NAMES, city::TIMES}, GO_BACK};
 
-void resetSettings() { setting = PLACE; }
+const Line *lines = ROAD_SETTINGS;
+int lineCount = 0, setting = 0;
+
+template <int N> void openSettings(const Line (&list)[N]) {
+  lines = list;
+  lineCount = N;
+  setting = 0;
+}
 
 Change updateSettings(int clicks, bool press) {
-  setting = wrapIndex(setting + clicks, SETTINGS_COUNT);
+  setting = wrapIndex(setting + clicks, lineCount);
   if (!press) return NOTHING;
-  if (setting == BACK) return DONE;
-  if (setting == PLACE) city::place = wrapIndex(city::place + 1, city::PLACES);
-  else city::timeOfDay = wrapIndex(city::timeOfDay + 1, city::TIMES);
+  const Line &l = lines[setting];
+  if (!l.value) return DONE;
+  *l.value = wrapIndex(*l.value + 1, l.count);
   return CHANGED;
 }
 
@@ -115,22 +129,24 @@ const SettingsLayout SETTINGS_LAYOUTS[3] = {
   {22, 28, 127, 24},      // PORTRAIT
   {15, 26, 148, 23},      // LANDSCAPE
 };
+const SettingsLayout LONG_LIST = {38, 20, 166, 19};   // more lines than fit there; only big screens have such a list
+const int LONG = 4;
 const int SETTING_INSET = 11;   // from the end of a pill to its text
 const int SETTING_EDGE = 4;     // the panel is this much larger than its lines
 
 void renderSettings() {
-  const SettingsLayout &L = SETTINGS_LAYOUTS[screen::shape()];
-  const Sprite *names[SETTINGS_COUNT] = {&SPR_SET_PLACE, &SPR_SET_TIME, &SPR_SET_BACK};
-  const Sprite *values[SETTINGS_COUNT] = {PLACE_NAMES[city::place], TIME_NAMES[city::timeOfDay], nullptr};
-  const int panelW = L.pillW + 2 * SETTING_EDGE, panelH = (SETTINGS_COUNT - 1) * L.gap + L.pillH + 2 * SETTING_EDGE;
+  const SettingsLayout &L = lineCount > LONG ? LONG_LIST : SETTINGS_LAYOUTS[screen::shape()];
+  const int panelW = L.pillW + 2 * SETTING_EDGE, panelH = (lineCount - 1) * L.gap + L.pillH + 2 * SETTING_EDGE;
   gfx->fillRoundRect(screen::cx - panelW / 2, screen::h - L.up + L.pillH / 2 + SETTING_EDGE - panelH, panelW, panelH, L.pillH / 2 + SETTING_EDGE, C(0x0a0014));
-  for (int i = 0; i < SETTINGS_COUNT; i++) {
-    const int y = screen::h - L.up - (SETTINGS_COUNT - 1 - i) * L.gap;
+  for (int i = 0; i < lineCount; i++) {
+    const Line &l = lines[i];
+    const int y = screen::h - L.up - (lineCount - 1 - i) * L.gap;
     if (i == setting) gfx->fillRoundRect(screen::cx - L.pillW / 2, y - L.pillH / 2, L.pillW, L.pillH, L.pillH / 2, C(0xff3ea5));
-    if (!values[i]) { drawSprite(*names[i], y); continue; }
+    if (!l.value) { drawSprite(*l.name, y); continue; }
     const int end = L.pillW / 2 - SETTING_INSET;   // name on the left, value on the right
-    drawSprite(*names[i], y, names[i]->w / 2 - end);
-    drawSprite(*values[i], y, end - values[i]->w / 2);
+    const Sprite &value = *l.names[*l.value];
+    drawSprite(*l.name, y, l.name->w / 2 - end);
+    drawSprite(value, y, end - value.w / 2);
   }
 }
 

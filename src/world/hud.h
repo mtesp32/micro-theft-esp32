@@ -8,6 +8,9 @@
 
 namespace world {
 
+uint8_t showClock = 0;       // settings: 0 = off, 1 = on
+uint8_t smallMap = 1;
+
 // Red and blue light at the edge of the screen, on the side a police car is. The
 // closer it is, the wider. Around the whole edge: about to be caught.
 void drawArc(int mid, int half, uint8_t col) {   // 256 = all around, 0 = up, then clockwise
@@ -63,7 +66,12 @@ void drawStars() {
 
 void drawHud() {
   gfx = &canvas;
-  drawSmallMap();
+  if (showClock) {         // at the very top
+    char clock[8];
+    snprintf(clock, sizeof clock, "%02d:%02d", (int)minutes / 60, (int)minutes % 60);
+    hud::print(clock, W / 2 - 5 * hud::LETTER_W / 2 + 1, 6, C(0xffffff));
+  }
+  if (smallMap) drawSmallMap();
   drawSirens();
   drawStars();
   hud::drawCoins(coins, coinPop > 0.9f);

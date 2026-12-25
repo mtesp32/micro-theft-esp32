@@ -10,10 +10,10 @@
 namespace city {
 
 enum Place : uint8_t { HIGHWAY, BEACH, CITY, PLACES };
-int place = PLACE_DEFAULT;
+uint8_t place = PLACE_DEFAULT;
 
 enum Time : uint8_t { DAY, SUNSET, NIGHT, TIMES };
-int timeOfDay = TIME_DEFAULT;
+uint8_t timeOfDay = TIME_DEFAULT;
 
 // The colors that depend on the time of day.
 struct Light {

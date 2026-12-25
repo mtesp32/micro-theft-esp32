@@ -144,6 +144,7 @@ function build() {
   keyedText('SPR_PAUSE_RESUME', 'RESUME', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_PAUSE_RESTART', 'RESTART', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_PAUSE_MAP', 'MAP', IMPACT(16), '#fff', '#0a0014', 4);
+  keyedText('SPR_PAUSE_SETTINGS', 'SETTINGS', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_PAUSE_EXIT', 'EXIT', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_MENU_PLAY', 'PLAY', IMPACT(22), '#fff', '#0a0014', 5);
   keyedText('SPR_MENU_SETTINGS', 'SETTINGS', IMPACT(22), '#fff', '#0a0014', 5);
@@ -161,6 +162,10 @@ function build() {
   solidText('SPR_BACK', 'press to go back', SANS(12), '#ffb8e0', '#14002e');
   keyedText('SPR_SET_PLACE', 'Place', SANS(12), '#ffb8e0', '#0a0014', 3);
   keyedText('SPR_SET_TIME', 'Time', SANS(12), '#ffb8e0', '#0a0014', 3);
+  keyedText('SPR_SET_SPEED', 'Time speed', SANS(12), '#ffb8e0', '#0a0014', 3);
+  keyedText('SPR_SET_CLOCK', 'Show time', SANS(12), '#ffb8e0', '#0a0014', 3);
+  keyedText('SPR_SET_WEATHER', 'Weather', SANS(12), '#ffb8e0', '#0a0014', 3);
+  keyedText('SPR_SET_MAP', 'Small map', SANS(12), '#ffb8e0', '#0a0014', 3);
   keyedText('SPR_SET_BACK', 'BACK', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_HIGHWAY', 'HIGHWAY', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_BEACH', 'BEACH', IMPACT(16), '#fff', '#0a0014', 4);
@@ -168,6 +173,8 @@ function build() {
   keyedText('SPR_DAY', 'DAY', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_SUNSET', 'SUNSET', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_NIGHT', 'NIGHT', IMPACT(16), '#fff', '#0a0014', 4);
+  for (const word of ['RUNS', 'SUNRISE', 'RANDOM', 'SUN', 'CLOUDS', 'RAIN', 'STORM', 'ON', 'OFF', '1X', '2X', '4X', '8X', '16X', '32X'])
+    keyedText('SPR_' + word, word, IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_HIT_1', 'HIT 1/3', IMPACT(26), '#fff', '#ff2a2a', 4);
   keyedText('SPR_HIT_2', 'HIT 2/3', IMPACT(26), '#fff', '#ff2a2a', 4);
   keyedText('SPR_CITY_CAUGHT', 'CAUGHT!', IMPACT(42), '#fff', '#ff3ea5', 4);

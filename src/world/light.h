@@ -48,6 +48,13 @@ const struct { int at; uint8_t light; } DAY_PLAN[] = {
   {18 * 60, SUNSET}, {19 * 60 + 10, SUNSET}, {20 * 60 + 40, NIGHT}, {24 * 60, NIGHT},
 };
 
+// The setting: the day runs, or it stays at one time.
+enum TimeChoice : uint8_t { T_RUNS, T_SUNRISE, T_DAY, T_SUNSET, T_NIGHT, TIMES };
+const int FIXED_TIME[TIMES] = {0, 6 * 60 + 25, 13 * 60, 18 * 60 + 15, 22 * 60 + 30};
+uint8_t timeChoice = T_RUNS;
+uint8_t timeSpeed = 0;    // the setting: day and weather run 1, 2, 4 ... 32 times as fast
+const int SPEEDS = 6;
+
 // The sun or the moon: direction (1024 = all around), middle above the horizon and radius in px.
 int discDir = 0, discUp = 0, discR = 28;
 bool discStripes = false;
@@ -67,6 +74,7 @@ const Sky SKIES[WEATHERS] = {{50, 0, 0}, {190, 90, 0}, {255, 170, 150}, {255, 22
 // How often each one comes (of 100) and how long it stays, in seconds. Rain never follows rain.
 const struct { uint8_t often, least, most; } WEATHER_PLAN[WEATHERS] = {{46, 35, 75}, {26, 20, 45}, {19, 20, 45}, {9, 15, 30}};
 Weather weather = CLEAR;
+uint8_t weatherChoice = 0;   // the setting: 0 = random, else a Weather + 1
 float cloudsNow = 50, grayNow = 0, rainNow = 0, cloudDrift = 0;
 float weatherLeft = 45;               // seconds until the next weather
 float flashLeft = 0, flashIn = 5;     // lightning: how long it still lasts, and until the next one
@@ -87,21 +95,27 @@ void nextWeather(uint32_t random) {
   weatherLeft = WEATHER_PLAN[w].least + (WEATHER_PLAN[w].most - WEATHER_PLAN[w].least) * (int)(random >> 8 & 255) / 255;
 }
 
+void useChoices() {   // after a setting was changed
+  if (timeChoice != T_RUNS) minutes = FIXED_TIME[timeChoice];
+  if (weatherChoice) setWeather((Weather)(weatherChoice - 1), true);
+  placeDisc();
+}
+
 void startSky() {
   minutes = 8 * 60;
   setWeather(CLEAR, true);
   weatherLeft = 45;
   flashLeft = 0;
   flashIn = 5;
-  placeDisc();
+  useChoices();
 }
 
 void moveSky(float real, uint32_t random) {
-  const float dt = real;
-  minutes += dt * 1440 / WORLD_DAY_SECONDS;
+  const float dt = real * (1 << timeSpeed);
+  if (timeChoice == T_RUNS) minutes += dt * 1440 / WORLD_DAY_SECONDS;
   if (minutes >= 1440) minutes -= 1440;
   placeDisc();
-  if ((weatherLeft -= dt) <= 0) nextWeather(random);
+  if (!weatherChoice && (weatherLeft -= dt) <= 0) nextWeather(random);
   auto toward = [&](float &v, float to, float speed) {
     const float d = to - v, m = speed * dt;
     v += d > m ? m : d < -m ? -m : d;
@@ -109,10 +123,11 @@ void moveSky(float real, uint32_t random) {
   toward(cloudsNow, SKIES[weather].clouds, 26);
   toward(grayNow, SKIES[weather].gray, 24);
   toward(rainNow, cloudsNow < 180 ? 0 : SKIES[weather].rain, 34);
-  cloudDrift += real * 3.5f;
+  cloudDrift += real * 3.5f * (1 + timeSpeed);
   if (cloudDrift >= 1024) cloudDrift -= 1024;
+  // Never more than one lightning per second, however fast the time runs.
   if (flashLeft > 0) flashLeft -= real;
-  else if (rainNow > 200 && (flashIn -= dt) <= 0) {
+  else if (rainNow > 200 && (flashIn -= min(dt, real * 4)) <= 0) {
     flashLeft = 0.34f;
     flashIn = 4 + (random >> 8 & 255) / 25.0f;
   }
