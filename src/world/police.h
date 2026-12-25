@@ -1,6 +1,7 @@
 #pragma once
 // Wanted stars and the police cars they bring.
 #include "traffic.h"
+#include "coins.h"
 
 namespace world {
 
@@ -36,6 +37,7 @@ const float COP_SPEED[] = {0.4f, 0.47f, 0.50f, 0.54f, 0.57f, 0.61f};
 static_assert(sizeof COPS_AT == MAX_STARS + 1 && sizeof COP_SPEED / sizeof *COP_SPEED == MAX_STARS + 1, "one entry for each number of stars");
 const float HIT_EVERY = 2;                 // seconds until the next hit counts
 float copIn = 0, held = 0, caughtFor = 0;  // until the next car; next to one for so long; how long the message still stays
+int lost = 0;                              // coins that are lost this time
 int copHits = 0;                           // hits so far
 float hitLeft = 0;                         // time since the last one, counted down
 
@@ -179,6 +181,7 @@ void movePolice(float dt) {
   if (!stars) copHits = 0;
   if (held > WORLD_HOLD_SECONDS || copHits >= WORLD_HITS) {
     caughtFor = WORLD_CAUGHT_SECONDS;
+    lost = (coins + 1) / 2;
     held = 0;
   }
 }
@@ -189,7 +192,8 @@ void policeHit() {   // a police car ran into the player
   hitLeft = HIT_EVERY;
 }
 
-void letGo() {       // after the message: no stars, and on
+void letGo() {       // after the message: no stars, half the coins, and on
+  coins -= lost;
   stars = copHits = 0;
   starNew = hitLeft = toTurn = 0;
 }

@@ -3,6 +3,7 @@
 #include "shapes.h"
 #include "traffic.h"
 #include "people.h"
+#include "coins.h"
 
 namespace world {
 
@@ -62,6 +63,44 @@ HOT void drawPerson(const Person &p, int32_t x, int32_t z, int32_t k) {
   }
 }
 
+// ---------- Coins -----------------------------------------------------------------------
+// One coin, standing and spinning; r: its radius in px, turn: 0..255, how far it is
+// turned (255 = facing you).
+HOT void drawSpinning(int cx, int cy, int r, int turn, int z8) {
+  const int rx = max(1, r * (70 + turn * 186 / 255) >> 8);
+  if (r < 3) {
+    rect(cx - rx, cy - r, cx + rx, cy + r, C_YEL, z8);
+    return;
+  }
+  disc(cx, cy, rx + 1, r + 1, C_BLACK, z8);
+  disc(cx, cy, rx, r, C_GOLD, z8);
+  const int b = max(1, r / 5), line = max(1, rx / 8);
+  if (rx <= b + 1) return;
+  disc(cx, cy, rx - b, r - b, C_YEL, z8);
+  rect(cx - line, cy - r / 2, cx + line, cy + r / 2 + 1, C_GOLD, z8);
+  if (r > 5) rect(cx - rx / 2 - 1, cy - r / 2, cx - rx / 2 + 1, cy, C_GOLDL, z8);
+}
+int coinTurn(int phase) { return abs((int)(cosf(me.t * 5 + phase) * 255)); }
+
+HOT void drawStack(int cx, int base, int r, int n, int z8) {   // coins lying on top of each other
+  static const int8_t OFF[5] = {0, 1, -1, 1, 0};               // not perfectly straight
+  const int ry = max(1, r * 90 >> 8), high = max(1, r * 100 >> 8);
+  if (r < 3) {
+    rect(cx - r, base - 1 - n * high, cx + r, base, C_YEL, z8);
+    return;
+  }
+  for (int i = 0; i < n; i++) disc(cx + OFF[i] * r / 8, base - ry - i * high, r + 1, ry + 1, C_BLACK, z8);
+  disc(cx + OFF[n - 1] * r / 8, base - ry - n * high, r + 1, ry + 1, C_BLACK, z8);
+  for (int i = 0; i < n; i++) {
+    const int x = cx + OFF[i] * r / 8, y = base - ry - i * high;
+    for (int k = 0; k < high; k++) disc(x, y - k, r, ry, i && !k && high > 2 ? C_BLACK : C_GOLD, z8);   // a line between two coins
+    disc(x, y - high, r, ry, C_YEL, z8);
+    if (i < n - 1 || r <= 4) continue;
+    disc(x, y - high, r * 5 / 8, max(1, ry * 5 / 8), C_GOLD, z8);
+    disc(x, y - high, r * 4 / 8, max(1, ry * 4 / 8), C_YEL, z8);
+  }
+}
+
 // ---------- From far to near -------------------------------------------------------------
 enum Kind : uint8_t { T_PALM, T_LAMP, T_CAR, T_BODY, T_FALLEN, T_PERSON, T_COIN, T_DROP, T_ME };
 struct Thing {
@@ -95,6 +134,9 @@ void addRoadside() {   // what stands and lies around a point ahead of the camer
     int32_t x, z;
     toView(cx * 4096 + 2048, cy * 4096 + 2048, x, z);
     if (z < -2048 || z > 28800 || abs(x) > max<int32_t>(z, 0) * 37 / 32 + 4600) continue;
+    int32_t coinX, coinY;
+    int key;
+    if (coinAt(cx, cy, coinX, coinY, key)) addThing(coinX, coinY, T_COIN, key & 7);
     for (int k = 0; k < 2; k++) {   // both sides of the street
       const Roadside r = roadside(cx, cy, k);
       if (r.post) addThing(r.postX, r.postY, r.lamp ? T_LAMP : T_PALM);
@@ -127,10 +169,20 @@ HOT void drawThing(const Thing &t) {
   }
   const int32_t k = (F << 20) / t.z;   // px per cell, 24.8
   const int sx = W / 2 + t.x * F / t.z, base = groundRowAt(t.z) + 1, z8 = t.z >> 4;
+  const int coinR = max<int>(1, k * 11 >> 16);   // 0.086 cells wide
   switch (t.kind) {
     case T_PALM: drawPalm(sx, base, k, z8, t.z > 8192 ? C_PALMF : C_PALM); break;
     case T_LAMP: drawLamp(sx, base, k, z8); break;
     case T_PERSON: drawPerson(people[t.idx], t.x, t.z, k); break;
+    case T_COIN:
+      disc(sx, base - 1, max(1, coinR * 3 / 4), max(1, coinR / 5), C_BLACK, z8);
+      drawSpinning(sx, base - (k * 15 >> 16) - coinR / 2, coinR, coinTurn(t.idx), z8);
+      break;
+    case T_DROP: {
+      const Drop &d = drops[t.idx];   // blinks before it goes
+      if (d.t < DROP_SECONDS - 4 || (int)(d.t * 6) & 1) drawStack(sx, base - (int)(d.up * 4096) * F / t.z, coinR, d.n, z8);
+      break;
+    }
     case T_ME: drawCar(t.wx, t.wy, t.c, t.s, PAINTS[0], {braking}); break;
     default: drawOther(t, k, sx, base, z8);
   }
@@ -149,6 +201,7 @@ void drawThings() {
     addThing((int32_t)((f.x + f.dx * mid) * 4096), (int32_t)((f.y + f.dy * mid) * 4096), T_FALLEN, i, 0, 0, 1000);
   }
   for (int i = 0; i < WALKERS; i++) if (people[i].mood) addAt(people[i].x, people[i].y, T_PERSON, i);
+  for (int i = 0; i < DROPS; i++) if (drops[i].n) addAt(drops[i].x, drops[i].y, T_DROP, i);
   addThing((int32_t)(me.x * 4096), (int32_t)(me.y * 4096), T_ME, 0, (int)(cosf(me.h) * 16384), (int)(sinf(me.h) * 16384), 400);
   for (int i = 0; i < thingCount; i++) drawThing(things[farFirst[i]]);
 }

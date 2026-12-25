@@ -227,6 +227,7 @@ void hitByCar(Person &p, const Threat &t) {
       float s = t.side() < 0 ? -0.3f : 0.3f;        // thrown ahead and to the side
       if (t.shut(p, s * 0.3f)) s = -s;
       knock(p, t.c * me.v - t.s * s, t.s * me.v + t.c * s);
+      dropCoins(p.x, p.y, t.c * me.v * 1.5f, t.s * me.v * 1.5f);
       me.v *= 0.9f;
       addStars(isPolice(p.who) ? 2 : 1);
       return;

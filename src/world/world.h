@@ -15,6 +15,7 @@ void reset() {          // a new game
   placeCar();
   placeTraffic();
   placePolice();
+  placeCoins();
   placePeople();
 }
 
@@ -43,6 +44,7 @@ void update(float dt, int clicks = 0) {
   moveFallen(dt);
   bumps();
   coolDown(dt);
+  moveCoins(dt);
   movePeople(dt);
   moveCamera(dt);
 }

@@ -87,6 +87,18 @@ void rect(int x0, int y0, int x1, int y1, uint8_t c, int z8) {   // x1 and y1 ar
   if (y1 <= y0) return;
   for (int x = x0; x < x1; x++) if (wallZ[x] > z8) vline(x, y0, y1, c);
 }
+HOT void disc(int cx, int cy, int rx, int ry, uint8_t col, int z8) {   // a filled ellipse
+  if (rx < 1 || ry < 1) {
+    rect(cx - rx, cy - ry, cx + rx + 1, cy + ry + 1, col, z8);
+    return;
+  }
+  for (int i = -rx; i <= rx; i++) {
+    const int x = cx + i, h = halfDisc[28 + i * 28 / (rx + 1)] * (2 * ry + 1) / 56;
+    if (x < 0 || x >= W || wallZ[x] <= z8) continue;
+    const int a = max(0, cy - h), b = min(H, cy + h + 1);
+    if (a < b) vline(x, a, b, col);
+  }
+}
 
 // ---------- Cars -------------------------------------------------------------------------
 // A car is two boxes that can be seen from any side.

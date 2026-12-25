@@ -44,7 +44,11 @@ void drawCaught() {        // a band across the middle
   gfx->fillRect(0, top, W, high, hud::EDGE);
   gfx->fillRect(0, top, W, 2, edge);
   gfx->fillRect(0, top + high - 2, W, 2, edge);
-  drawSprite(SPR_CITY_CAUGHT, top + 32);
+  drawSprite(SPR_CITY_CAUGHT, top + (lost ? 22 : 32));
+  if (!lost) return;
+  char number[8];
+  snprintf(number, sizeof number, "-%d", lost);
+  hud::drawCoins(number, W / 2 - hud::coinsWidth(number) / 2, top + 50);
 }
 
 void drawStars() {
@@ -60,6 +64,12 @@ void drawHud() {
   gfx = &canvas;
   drawSirens();
   drawStars();
+  hud::drawCoins(coins, coinPop > 0.9f);
+  if (coinPop > 0) {       // what was just picked up rises below the row
+    char number[8];
+    snprintf(number, sizeof number, "+%d", coinsNew);
+    hud::print(number, W - hud::inset() + 2 - (int)strlen(number) * hud::LETTER_W, 47 - (int)((1.2f - coinPop) * 3), C(0xffffff));
+  }
   if (caughtFor > 0) drawCaught();
 }
 
