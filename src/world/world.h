@@ -68,5 +68,9 @@ void render(uint8_t *frame, bool hud) {
   drawRain();
   if (hud) drawHud();
 }
+void renderMap(uint8_t *frame) {
+  begin(frame);
+  drawBigMap();
+}
 
 }  // namespace world

@@ -14,7 +14,7 @@
                2D, press to start. The choice is remembered. A board that
                can be held upright or lying picks 3D or 2D that way.
      city   -> drive wherever you like: turn to steer.
-               Press to pause: resume or exit to the menu.
+               Press to pause: resume, open the map or exit to the menu.
      game   -> seen from behind the car (3D) or from above (2D).
                Turn to change lanes and collect coins.
                Hitting a car = +1 wanted star,
@@ -79,6 +79,11 @@ void startCity() {
   world::byItself = false;
 }
 void leaveCity() { world::reset(); }
+void openCityMap() { world::openMap(); }
+void drawCityMap(float dt, int clicks) {
+  world::zoomMap(clicks, dt);
+  world::renderMap(cityFrame());
+}
 void showCity() {               // always at the same speed, so the drive looks smooth
   static uint32_t next = micros();
   const int32_t step = 1000000 / WORLD_FPS, left = next - micros();
@@ -97,6 +102,8 @@ void updateCity(float, int) {}
 void cruiseCity(float) {}
 void startCity() {}
 void leaveCity() {}
+void openCityMap() {}
+void drawCityMap(float, int) {}
 void showCity() {}
 #endif
 
@@ -163,8 +170,8 @@ void startRide() {
 // ---------- Pause menus ---------------------------------------------------------
 const Sprite *const ROAD_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_RESTART, &SPR_PAUSE_EXIT};
 enum { ROAD_RESUME, ROAD_RESTART, ROAD_EXIT, ROAD_CHOICES };
-const Sprite *const CITY_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_EXIT};
-enum { CITY_RESUME, CITY_EXIT, CITY_CHOICES };
+const Sprite *const CITY_PAUSE[] = {&SPR_PAUSE_RESUME, &SPR_PAUSE_MAP, &SPR_PAUSE_EXIT};
+enum { CITY_RESUME, CITY_MAP, CITY_EXIT, CITY_CHOICES };
 
 // ---------- Frame counter ---------------------------------------------------
 int fps = 0;
@@ -322,8 +329,13 @@ void loop() {
       if (!press) break;
       switch (menu::choice) {
         case CITY_RESUME: setMode(Mode::City); break;
+        case CITY_MAP: openCityMap(); setMode(Mode::CityMap); break;
         case CITY_EXIT: leaveCity(); menu::reset(); setMode(Mode::Menu); break;
       }
+      break;
+    case Mode::CityMap:   // turn to come closer
+      drawCityMap(dt, clicks);
+      if (press) setMode(Mode::CityPaused);
       break;
   }
   if (SHOW_FPS) drawFps();

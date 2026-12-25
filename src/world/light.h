@@ -249,6 +249,9 @@ void colors() {
   }
 
   for (int i = 0; i < C_END - C_PINK; i++) rgb[C_PINK + i] = FIXED_COLORS[i];
+  rgb[M_SEA] = 0x1c4ca4;   // the map looks the same day and night
+  rgb[M_SHALLOW] = 0x4a94d8;
+  rgb[M_SAND] = 0xf6d996;
   rgb[C_PALM] = c[L_PALM];
   rgb[C_PALMF] = c[L_PALMF];
   rgb[C_POLE] = c[L_POLE];

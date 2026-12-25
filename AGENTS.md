@@ -45,6 +45,7 @@ There are no automated tests. Check changes by compiling for all three boards an
   - `police.h`: wanted stars and the police.
   - `coins.h`: coins on the streets and from people.
   - `scene.h`, `shapes.h`, `things.h`: the drawing. It writes one byte per pixel, a place in the color table. The inner loops use whole numbers only, because the chip has no float hardware.
+  - `map.h`: the small and the big map.
   - `hud.h`: what is drawn on top of the picture.
   - `canvas.h`: lets the menus draw into the same picture through `gfx`.
   - `world.h`: begin, one step, one picture. The main file uses only this one.

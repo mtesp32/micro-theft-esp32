@@ -4,6 +4,7 @@
 #include "../sprites.h"
 #include "canvas.h"
 #include "things.h"
+#include "map.h"
 
 namespace world {
 
@@ -62,6 +63,7 @@ void drawStars() {
 
 void drawHud() {
   gfx = &canvas;
+  drawSmallMap();
   drawSirens();
   drawStars();
   hud::drawCoins(coins, coinPop > 0.9f);
