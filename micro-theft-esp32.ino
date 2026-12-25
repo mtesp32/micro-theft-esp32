@@ -6,6 +6,7 @@
    board file says what its own input does.
 
      intro  -> press to open the start menu
+               (a board with the free city begins with the menu)
      menu   -> turn to choose Play, How to play or Settings, press to confirm
      settings -> time of day and place of the road; with the free city also
                time speed, clock, weather and map. Turn to choose a line,
@@ -61,6 +62,7 @@ Mode settingsFrom = Mode::Menu;   // where the settings were opened: the menu or
 // everything else draws into. So whoever draws first says which one it needs.
 #if HAS_WORLD
 bool inCity = false;            // the frame that is drawn now is one of the city
+const Sprite *onTop = nullptr;  // an image the display adds to it, in full colors
 void fullFrame() {
   if (inCity) board::waitForDisplay();
   inCity = false;
@@ -68,6 +70,7 @@ void fullFrame() {
 }
 uint8_t *cityFrame() {
   inCity = true;
+  onTop = nullptr;
   return board::smallFrame();
 }
 void beginCity() { world::init(); }
@@ -87,6 +90,18 @@ void drawCityMap(float dt, int clicks) {
   world::zoomMap(clicks, dt);
   world::renderMap(cityFrame());
 }
+void wakeCity() { world::startSky(); }   // the sky follows the settings again
+void drawStart(float dt) {               // behind the start menu
+  if (world::stillStart) {
+    fullFrame();
+    intro::renderScene(dt);
+    return;
+  }
+  cruiseCity(dt);
+  world::sunsetSky();
+  drawCity(false);
+  onTop = menu::LAYOUTS[screen::shape()].logo;
+}
 void showCity() {               // always at the same speed, so the drive looks smooth
   static uint32_t next = micros();
   const int32_t step = 1000000 / WORLD_FPS, left = next - micros();
@@ -94,7 +109,9 @@ void showCity() {               // always at the same speed, so the drive looks 
   while ((int32_t)(next - micros()) > 0) {}
   if ((int32_t)(micros() - next) > step) next = micros();
   next += step;
-  board::showSmall(world::rgb, nullptr, 0, 0);
+  const menu::Layout &L = menu::LAYOUTS[screen::shape()];
+  if (onTop) board::showSmall(world::rgb, onTop, onTop->x + L.logoX, onTop->y + screen::cy + L.logoY);
+  else board::showSmall(world::rgb, nullptr, 0, 0);
 }
 #else                           // this board only has the road
 const bool inCity = false;
@@ -108,6 +125,8 @@ void leaveCity() {}
 void openCityMap() {}
 void drawCityMap(float, int) {}
 void showCity() {}
+void wakeCity() {}
+void drawStart(float dt) { intro::renderScene(dt); }
 #endif
 
 // ---------- The road -----------------------------------------------------------
@@ -161,6 +180,7 @@ void setMode(Mode m) {
   paused = false;
   game::endChoice = 0;
   if (m == Mode::Intro) intro::reset();
+  if (m == Mode::View || (m == Mode::Settings && settingsFrom == Mode::Menu)) wakeCity();
   if (m == Mode::Loading) loading::next();
   if (m == Mode::Play || m == Mode::View || m == Mode::Settings) game::reset();   // the last two show the empty road
 }
@@ -253,7 +273,7 @@ void setup() {
   view3d::init();
   beginCity();
   pickRide(keptRide());
-  setMode(Mode::Intro);
+  setMode(HAS_WORLD ? Mode::Menu : Mode::Intro);
 }
 
 void loop() {
@@ -280,14 +300,14 @@ void loop() {
       if (press) { menu::reset(); setMode(Mode::Menu); }
       break;
     case Mode::Menu:
+      drawStart(dt);
+      menu::render(board::batteryPercent(), !inCity);
       switch (menu::update(clicks, press)) {
         case menu::START: setMode(Mode::View); break;
         case menu::SHOW_HOW_TO: setMode(Mode::HowTo); break;
         case menu::SHOW_SETTINGS: openSettings(Mode::Menu); break;
         default: break;
       }
-      fullFrame();
-      menu::render(dt, board::batteryPercent());
       break;
     case Mode::HowTo:
       fullFrame();

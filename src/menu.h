@@ -39,14 +39,14 @@ const Layout LAYOUTS[3] = {
 };
 
 // `battery` is the level in percent, or -1 on a board that has none to show.
-void render(float dt, int battery) {
-  intro::renderScene(dt);
+// `logo`: draw it too. Over the city the display adds it (see logoPlace).
+void render(int battery, bool logo) {
   // Each item sits in its own pill over the scene: black, or pink when selected.
   const uint16_t black = C(0x0a0014), pink = C(0xff3ea5);
   const Sprite *items[COUNT] = {&SPR_MENU_PLAY, &SPR_MENU_HOWTO, &SPR_MENU_SETTINGS};
   const Layout &L = LAYOUTS[screen::shape()];
   const int cx = screen::cx, cy = screen::cy;
-  if (L.logo) drawSprite(*L.logo, cy + L.logoY, L.logoX);
+  if (L.logo && logo) drawSprite(*L.logo, cy + L.logoY, L.logoX);
   for (int i = 0; i < COUNT; i++) {
     int y = cy + L.listY + i * L.gap;
     gfx->fillRoundRect(cx + L.listX - L.pillW / 2, y - L.pillH / 2, L.pillW, L.pillH, L.pillH / 2, i == selected ? pink : black);

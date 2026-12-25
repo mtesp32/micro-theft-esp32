@@ -101,6 +101,15 @@ void useChoices() {   // after a setting was changed
   placeDisc();
 }
 
+// Behind the start menu it is always a clear sunset.
+void sunsetSky() {
+  minutes = FIXED_TIME[T_SUNSET];
+  setWeather(CLEAR, true);
+  weatherLeft = 45;
+  flashLeft = 0;
+  placeDisc();
+}
+
 void startSky() {
   minutes = 8 * 60;
   setWeather(CLEAR, true);

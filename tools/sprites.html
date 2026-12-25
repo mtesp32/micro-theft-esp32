@@ -166,6 +166,7 @@ function build() {
   keyedText('SPR_SET_CLOCK', 'Show time', SANS(12), '#ffb8e0', '#0a0014', 3);
   keyedText('SPR_SET_WEATHER', 'Weather', SANS(12), '#ffb8e0', '#0a0014', 3);
   keyedText('SPR_SET_MAP', 'Small map', SANS(12), '#ffb8e0', '#0a0014', 3);
+  keyedText('SPR_SET_START', 'Start screen', SANS(12), '#ffb8e0', '#0a0014', 3);
   keyedText('SPR_SET_BACK', 'BACK', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_HIGHWAY', 'HIGHWAY', IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_BEACH', 'BEACH', IMPACT(16), '#fff', '#0a0014', 4);
@@ -175,6 +176,7 @@ function build() {
   keyedText('SPR_NIGHT', 'NIGHT', IMPACT(16), '#fff', '#0a0014', 4);
   for (const word of ['RUNS', 'SUNRISE', 'RANDOM', 'SUN', 'CLOUDS', 'RAIN', 'STORM', 'ON', 'OFF', '1X', '2X', '4X', '8X', '16X', '32X'])
     keyedText('SPR_' + word, word, IMPACT(16), '#fff', '#0a0014', 4);
+  for (const word of ['DYNAMIC', 'STATIC']) keyedText('SPR_' + word, word, IMPACT(16), '#fff', '#0a0014', 4);
   keyedText('SPR_HIT_1', 'HIT 1/3', IMPACT(26), '#fff', '#ff2a2a', 4);
   keyedText('SPR_HIT_2', 'HIT 2/3', IMPACT(26), '#fff', '#ff2a2a', 4);
   keyedText('SPR_CITY_CAUGHT', 'CAUGHT!', IMPACT(42), '#fff', '#ff3ea5', 4);
