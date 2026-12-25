@@ -24,7 +24,7 @@ There are no automated tests. Check changes by compiling for all three boards an
 
 ## Architecture
 
-- `micro-theft-esp32.ino`: the screen state machine (`src/mode.h`) and the frame loop. Every frame is drawn into an off-screen canvas and sent to the display once.
+- `game.ino`: the screen state machine (`src/mode.h`) and the frame loop. Every frame is drawn into an off-screen canvas and sent to the display once.
 - `src/board.h`, `src/boards/`: one file per board with its pins and its input. It names its display. Every board gives the game the same things, listed in `board.h`: the canvas `gfx`, clicks (steps left or right), a press and `board::show()`. A board may also ask for a lane directly (tilt) and turn its screen between upright and lying. `board.h` includes the file for the board the sketch is built for.
 - `src/inputs/`: input parts that more than one board has, such as the knob. A board file defines the pins and includes the file.
 - `src/displays/`: one file per display with its driver, its size and shape, and the layout the screens use on it, upright and lying. Two boards with the same display include the same file. A display may have more pixels than the game draws: the 480×480 one shows every pixel as 2×2.
