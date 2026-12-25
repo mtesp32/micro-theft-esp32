@@ -69,3 +69,4 @@
 #define WORLD_HOLD_SECONDS   1.4f    // standing next to a police car for this long = caught
 #define WORLD_HITS           3       // the police hit you this often = caught
 #define WORLD_CAUGHT_SECONDS 3.0f    // the message stays this long
+#define WORLD_DAY_SECONDS    288.0f  // a whole day at normal speed

@@ -1,6 +1,8 @@
 #pragma once
-// The light in the city. The picture has a table of 256 colors, and this file
-// fills it for the time of day.
+// The light in the city: the time of day and the weather. The picture has a table
+// of 256 colors, and both only change that table, so they cost almost no time.
+// What moves in the sky (sun, moon, clouds, rain) is a few numbers that the
+// drawing code reads.
 #include "base.h"
 #include "people_art.h"
 
@@ -58,9 +60,94 @@ void placeDisc() {   // up in the east, high in the south, down in the west
   discStripes = sun && minutes > 17 * 60;
 }
 
+// ---------- Weather -------------------------------------------------------------
+enum Weather : uint8_t { CLEAR, CLOUDY, RAIN, STORM, WEATHERS };
+struct Sky { uint8_t clouds, gray, rain; };   // all of 255: how many clouds, how dull the colors, how much rain
+const Sky SKIES[WEATHERS] = {{50, 0, 0}, {190, 90, 0}, {255, 170, 150}, {255, 220, 255}};
+// How often each one comes (of 100) and how long it stays, in seconds. Rain never follows rain.
+const struct { uint8_t often, least, most; } WEATHER_PLAN[WEATHERS] = {{46, 35, 75}, {26, 20, 45}, {19, 20, 45}, {9, 15, 30}};
+Weather weather = CLEAR;
+float cloudsNow = 50, grayNow = 0, rainNow = 0, cloudDrift = 0;
+float weatherLeft = 45;               // seconds until the next weather
+float flashLeft = 0, flashIn = 5;     // lightning: how long it still lasts, and until the next one
+
+void setWeather(Weather w, bool atOnce = false) {
+  weather = w;
+  if (atOnce) {
+    cloudsNow = SKIES[w].clouds;
+    grayNow = SKIES[w].gray;
+    rainNow = SKIES[w].rain;
+  }
+}
+
+void nextWeather(uint32_t random) {
+  int pick = (random >> 16) % (weather >= RAIN ? WEATHER_PLAN[CLEAR].often + WEATHER_PLAN[CLOUDY].often : 100), w = 0;
+  while (pick >= WEATHER_PLAN[w].often) pick -= WEATHER_PLAN[w++].often;
+  setWeather((Weather)w);
+  weatherLeft = WEATHER_PLAN[w].least + (WEATHER_PLAN[w].most - WEATHER_PLAN[w].least) * (int)(random >> 8 & 255) / 255;
+}
+
 void startSky() {
   minutes = 8 * 60;
+  setWeather(CLEAR, true);
+  weatherLeft = 45;
+  flashLeft = 0;
+  flashIn = 5;
   placeDisc();
+}
+
+void moveSky(float real, uint32_t random) {
+  const float dt = real;
+  minutes += dt * 1440 / WORLD_DAY_SECONDS;
+  if (minutes >= 1440) minutes -= 1440;
+  placeDisc();
+  if ((weatherLeft -= dt) <= 0) nextWeather(random);
+  auto toward = [&](float &v, float to, float speed) {
+    const float d = to - v, m = speed * dt;
+    v += d > m ? m : d < -m ? -m : d;
+  };
+  toward(cloudsNow, SKIES[weather].clouds, 26);
+  toward(grayNow, SKIES[weather].gray, 24);
+  toward(rainNow, cloudsNow < 180 ? 0 : SKIES[weather].rain, 34);
+  cloudDrift += real * 3.5f;
+  if (cloudDrift >= 1024) cloudDrift -= 1024;
+  if (flashLeft > 0) flashLeft -= real;
+  else if (rainNow > 200 && (flashIn -= dt) <= 0) {
+    flashLeft = 0.34f;
+    flashIn = 4 + (random >> 8 & 255) / 25.0f;
+  }
+}
+
+// How bright the lightning is, of 256: twice, and the second one fades.
+int flashNow() {
+  if (flashLeft <= 0) return 0;
+  return flashLeft > 0.26f ? 170 : flashLeft > 0.2f ? 30 : (int)(flashLeft * 700);
+}
+
+// Clouds: for every direction where the cloud there begins and how thick it is,
+// and from which amount of clouds on it shows.
+uint8_t cloudLow[1024], cloudHigh[1024], cloudFrom[1024];
+void makeClouds() {
+  uint32_t seed = 99;
+  auto next = [&](int n) {
+    seed = seed * 1664525u + 1013904223u;
+    return (int)((seed >> 12) % n);
+  };
+  for (int i = 0, k = 0; i < 1024; k++) {
+    const int wide = min(1024 - i, 46 + next(70)), low = 26 + next(34), from = k % 4 == 0 ? 0 : k % 4 == 2 ? 70 : 130;
+    const int b1 = wide / 4 + next(max(1, wide / 5)), b2 = wide * 2 / 3 + next(max(1, wide / 6));
+    for (int a = 0; a < wide; a++) {
+      auto bump = [&](int mid, float r, float high) {
+        const float q = 1 - (a - mid) * (a - mid) / (r * r);
+        return q > 0 ? sqrtf(q) * high : 0;
+      };
+      const float h = max(max(bump(wide / 2, wide * 0.5f, 5), bump(b1, wide * 0.24f, 9)), bump(b2, wide * 0.3f, 13));
+      cloudLow[i + a] = low;
+      cloudHigh[i + a] = (uint8_t)h;
+      cloudFrom[i + a] = from;
+    }
+    i += wide + next(14);
+  }
 }
 
 // ---------- The color table -----------------------------------------------------
@@ -91,7 +178,20 @@ void colors() {
   int dark = now.dark();
   const int tintBy = now.tintBy();
   uint32_t c[L_N];
-  for (int i = 0; i < L_N; i++) c[i] = now.color(i);
+  const int gray = (int)grayNow, flash = flashNow();
+  auto dull = [&](uint32_t c, int by) {   // toward a darker blue-gray of the same brightness
+    const int l = ((c >> 16 & 255) * 5 + (c >> 8 & 255) * 9 + (c & 255) * 2) >> 4;
+    return blendRGB(c, (uint32_t)(l * 150 >> 8) << 16 | (l * 164 >> 8) << 8 | (l * 200 >> 8), by);
+  };
+  for (int i = 0; i < L_N; i++) {
+    const bool cloud = i == L_CLOUD || i == L_CLOUDD;
+    const bool sky = i <= L_DISC1 || i == L_HAZE || i == L_GHAZE || i == L_SKYLINE || cloud;
+    const bool bright = i == L_EDGE || i == L_DASH || i == L_LAMP || i == L_SHOP;
+    c[i] = dull(now.color(i), sky ? gray : bright ? gray / 4 : gray / 2);
+    if (flash) c[i] = blendRGB(c[i], 0xe8e4ff, i <= L_SKY2 || cloud ? flash : flash / 2);
+  }
+  c[L_ROAD] = blendRGB(c[L_ROAD], c[L_SKY1], (int)rainNow / 6);   // a wet road mirrors a bit of the sky
+  dark = min(256, dark + gray * 5 / 8);                           // under dark clouds the first lights go on
 
   // The sky.
   for (int i = 0; i < 32; i++)
@@ -101,7 +201,7 @@ void colors() {
   rgb[SKYLINE] = c[L_SKYLINE];
   rgb[C_CLOUD] = c[L_CLOUD];
   rgb[C_CLOUDD] = c[L_CLOUDD];
-  rgb[C_STAR] = blendRGB(c[L_SKY0], 0xffffff, constrain((dark - 180) * 3, 0, 230));
+  rgb[C_STAR] = blendRGB(c[L_SKY0], 0xffffff, constrain((dark - 180) * 3 - gray, 0, 230));
   rgb[C_RAIN] = blendRGB(0x8ea0d8, 0xe4ecff, 256 - dark);
   rgb[C_SIREN] = 0x2f6bff;
   rgb[C_ICE] = 0xbfe0ff;
@@ -114,10 +214,12 @@ void colors() {
   uint32_t w[8], l[3], tr[3];
   for (int i = 0; i < 8; i++) {
     w[i] = blendRGB(wall[i], c[L_TINT], tintBy);
+    w[i] = dull(w[i], gray / 2);
+    if (flash) w[i] = blendRGB(w[i], 0xe8e4ff, flash / 2);
   }
   for (int i = 0; i < 3; i++) {   // the windows go on one kind after the other
     l[i] = blendRGB(blendRGB(c[L_GLASS], 0xffffff, i == 2 ? 90 : 30), lit[i], constrain(dark * 2 - 90 - i * 70, 0, 256));
-    tr[i] = trim[i];
+    tr[i] = dull(trim[i], gray / 4);
   }
   const uint32_t haze = c[L_HAZE];
   for (int f = 0; f < FADES; f++) {

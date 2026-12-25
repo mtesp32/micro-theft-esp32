@@ -206,4 +206,27 @@ void drawThings() {
   for (int i = 0; i < thingCount; i++) drawThing(things[farFirst[i]]);
 }
 
+// ---------- Rain ----------------------------------------------------------------------------
+void drawRain() {   // slanted lines that fall, and drops that splash on the ground
+  const int n = (int)rainNow * 80 / 255, slant = (int)(me.turn * 2);
+  if (!n) return;
+  const uint32_t ms = (uint32_t)(me.t * 1000);
+  auto dot = [](int x, int y) { if ((unsigned)x < (unsigned)W && (unsigned)y < (unsigned)H) fb[y * W + x] = C_RAIN; };
+  for (int i = 0; i < n; i++) {
+    const uint32_t h = hash(i * 7 + 3), y0 = (h >> 8) + ms * (330 + (h & 127)) / 1000;
+    const int len = 7 + (h >> 20 & 7), x = (int)(hash(i + y0 / 260 * 97) % 250), top = (int)(y0 % 260) - 14;
+    for (int k = 0; k < len; k++) dot(x - k * (3 + slant) / 8, top + k);
+  }
+  for (int i = 0; i < n / 2; i++) {
+    const uint32_t h = hash(i * 31 + ms / 110 * 977);
+    const int y = HORIZON + 14 + (int)((h >> 8) % 120), x = 3 + (int)(h % 233);
+    if (y <= wallEnd[x] || y >= H - 1) continue;
+    dot(x - 2, y);
+    dot(x + 2, y);
+    if (y <= HORIZON + 50) continue;
+    dot(x - 3, y - 1);
+    dot(x + 3, y - 1);
+  }
+}
+
 }  // namespace world

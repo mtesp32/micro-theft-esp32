@@ -141,6 +141,7 @@ int discColumn(int heading1024) {
   int a = (heading1024 - discDir) & 1023;
   if (a > 511) a -= 1024;
   bool visible = discUp > -discR && abs(a) < 170;
+  visible = visible && grayNow < 150;
   return visible ? W / 2 + (int)(F * tanf(-a * FULL_TURN / 1024)) : 9999;
 }
 
@@ -160,6 +161,16 @@ HOT void drawSky(int x, int y0, int top, int angle, int discX, int skyline) {   
       const int d = y - mid;
       fb[y * W + x] = discStripes && d > 3 && (d - 4) % 6 <= (d - 4) / 12 ? SUNLINE : SUN + (d + discR) * 8 / (2 * discR + 1);
     }
+  }
+  const int drift = (int)cloudDrift, clouds = (int)cloudsNow;
+  for (int layer = 0; layer < 2; layer++) {   // clouds: far ones, and near ones that move faster and hang higher
+    const int q = (layer ? angle * 2 + drift * 3 + 300 : angle + drift) & 1023, grow = clouds - cloudFrom[q] - layer * 60;
+    if (grow <= 0) continue;
+    const int thick = cloudHigh[q] * (layer ? 3 : 2) * min(grow, 60) / 120, low = HORIZON - cloudLow[q] - layer * 22;
+    const int a = max(y0, low - thick), e = min(skyEnd, low), shade = max(a, low - thick / 3);
+    if (!thick || e <= a) continue;
+    vline(x, a, min(shade, e), C_CLOUD);
+    if (e > shade) vline(x, shade, e, C_CLOUDD);
   }
   const int from = max(y0, HORIZON - skyline);
   if (from < top) vline(x, from, top, SKYLINE);
